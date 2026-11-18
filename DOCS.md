@@ -1,10 +1,8 @@
 # Scholar Outflow Lab: method notes
 
-How the numbers were corrected along the way, what the tests check, and what the scheduled job learned. Moved here from the README so the README can lead with the findings.
+How the numbers were corrected along the way, what the tests check, and what the scheduled job learned.
 
 ## Three corrections that rescued the result
-
-These are the reason the numbers are trustworthy, so they are documented rather than hidden.
 
 1. **Dual affiliation had to become its own category.** The first version reported "stayed" and
    "did not return" as independent rates and produced *stayed 38% > did-not-return 25%* — a
@@ -29,13 +27,7 @@ the field label came from an author's *first* OpenAlex topic. The proposed fix �
 topics — was implemented, and the entire Chinese sample was re-harvested under it
 (235,059 authors, 31% larger than v1). Result: the share of CS relative to Engineering went from
 15.6% to 14.5% — no improvement once sample growth is accounted for. The root cause is OpenAlex's
-own topic→field taxonomy, which places applied CS under Engineering. The finding is recorded in
-the pipeline comments so nobody re-runs the experiment, and the limitation is stated on the site.
-
-## Pipeline guard
-
-`compute.py` never publishes a half-finished re-harvest (it keeps using the previous file until the new
-one has more rows), and `scripts/daily.sh` runs the rounds on a schedule within the free quota.
+own topic→field taxonomy, which places applied CS under Engineering. The limitation is stated on the site.
 
 ## Tests
 
@@ -78,14 +70,14 @@ test that has stopped guarding anything is noticed.
 ## Automation, and what it learned the hard way
 
 `scripts/daily.sh` runs once a week (launchd, Mondays 18:00 local — after the 00:00 UTC quota reset
-in both daylight-saving regimes); until early September it ran every day. Tasks are ordered "cheapest
+in both daylight-saving regimes). Tasks are ordered "cheapest
 and most unlocking first", every step is resumable, and a run that runs out of quota simply continues
 at the next one.
 
 Three guards exist because each corresponding failure actually happened:
 
 - **Never publish partial data.** During a multi-day re-harvest, `compute.py` uses whichever of
-  the new file and its backup has more rows. The rule is dumb on purpose. It went in the same
+  the new file and its backup has more rows. It went in the same
   evening that a harvest hit the quota at 19k of 180k authors and the recompute ran anyway: on
   the live site, mainland China, the largest origin, shrank from 175 institutions to 3.
 - **Only commit when the substance changed.** The generated timestamp is excluded from the
@@ -97,6 +89,5 @@ Three guards exist because each corresponding failure actually happened:
   then never computed or published, because a hard-coded list in the recompute loop wasn't
   updated. The loop now scans for `careers_*.jsonl`.
 
-The job is now in maintenance mode: all queued work is complete, so a weekly run does exactly two
-things — snapshot traffic and run an idempotent recompute — with zero OpenAlex quota and zero
-attention required.
+All queued work is complete, so a weekly run does two things: snapshot traffic and run an idempotent
+recompute, using no OpenAlex quota.

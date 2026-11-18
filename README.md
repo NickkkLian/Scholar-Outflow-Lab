@@ -3,8 +3,8 @@
 **Where researchers from 13 countries ended up, and how much that depends on the country they came from.**
 
 Pick an origin and a destination to see who stayed, who returned, who holds posts in both and who moved on,
-stratified by how long they stayed. Thirteen origin countries, 1.43 million sampled authors, built entirely on free
-public data ([OpenAlex](https://openalex.org), CC0) with a zero-dependency stack.
+stratified by how long they stayed. Thirteen origin countries, 1.43 million sampled authors, built on free public data
+([OpenAlex](https://openalex.org), CC0).
 
 **Live:** https://nickkklian.github.io/Scholar-Outflow-Lab/ — English by default, 中文 toggle in the header.
 
@@ -94,12 +94,10 @@ board). The Methodology page on the site links all of them.
 
 ## Architecture
 
-Zero cost, zero accounts, zero third-party packages.
-
 | Layer | Choice | Why |
 |---|---|---|
 | Data | OpenAlex REST API, CC0 | Free, no key; 1,000 requests/day on the free tier |
-| Processing | Python 3 standard library only | Nothing to install; the pipeline is the documentation |
+| Processing | Python 3 standard library only | Nothing to install |
 | Front end | Static HTML, CSS and vanilla JS with local fonts | Mobile-first, dark-mode aware, bilingual, deploys straight to GitHub Pages |
 | Hosting | GitHub Pages from `main` | The computed JSON sits in `data/` beside the page; no server |
 | Automation | launchd + a shell script | Runs once a week within the quota; see [DOCS.md](DOCS.md#automation-and-what-it-learned-the-hard-way) |
@@ -121,8 +119,8 @@ scripts/daily.sh        the scheduled round, ordered by cost and unlock value
 tools/check-css.mjs     finds classes the page renders with no rule, and rules nothing renders (run in CI)
 ```
 
-The page sits in the repo root because GitHub Pages serves `main`'s root. `data/` holds the published
-JSON, which is committed, and the intermediate JSONL (hundreds of MB), which is gitignored.
+`data/` holds the published JSON, which is committed, and the intermediate JSONL (hundreds of MB), which is
+gitignored.
 
 ## Reproduce
 

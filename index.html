@@ -578,7 +578,7 @@ en: {
     Institution counts track mover counts almost perfectly: <b>it doesn't mean "nobody leaves", it means the sample can't support per-institution statistics</b>.
     Country-level distributions remain valid.`,
   matchNoneT:'No institution clears the sample-size floor for this combination.',
-  matchNone:'Showing nothing is deliberate — inventing a number would be the dishonest option. Widen the field or destination and retry.',
+  matchNone:'Widen the field or destination and retry.',
   matchWiden:'Any field, any destination',
   matchShown:(shown,n)=>`Showing ${shown} of ${n} institutions, ordered by the cautious estimate.`,
   matchSummary:(f,c,s,n,thin)=>`<b>${esc(f)} · ${esc(c)} · ${esc(s)}</b>
@@ -614,7 +614,7 @@ zh: {
   darkMode:'深色模式', settingsBtn:'设置',
   notice:`<b>这不是移民建议，也不是签证统计。</b>
     数据是学术署名履历的迁移代理指标，只覆盖发过论文的科研人群；「留下」指最后已知任职机构在该国，不等于拿到工签或永居。
-    绝对值受抽样口径影响大，<b>只比机构之间、国家之间、来源之间的相对高低</b>，别拿绝对值当结论。
+    绝对值受抽样口径影响大，<b>只比机构之间、国家之间、来源之间的相对高低</b>。
     完整口径见「口径」页。`,
   loading:'载入数据中…', loadFail:(m)=>`数据载入失败：${m}（本地需用 http 打开，例如 python3 -m http.server）`,
   cmpFail:(names,m)=>`${names} 的数据没载入（${m}）。这张表要比较所有起点，所以会等它们都到齐。`,
@@ -658,7 +658,7 @@ zh: {
     机构数几乎完全由出海人数决定，<b>不代表这个来源国「没人出去」，只代表样本撑不起分校统计</b>。
     看国家层面的分布仍然有效。`,
   matchNoneT:'这个组合下没有样本量达标的机构。',
-  matchNone:'样本不够就不出分，是刻意的——硬凑一个数出来才是骗人。放宽学科或目的地再试。',
+  matchNone:'放宽学科或目的地再试。',
   matchWiden:'任意学科、任意目的地',
   matchShown:(shown,n)=>`显示 ${n} 所中的前 ${shown} 所，按较谨慎的估计排序。`,
   matchSummary:(f,c,s,n,thin)=>`<b>${esc(f)} · ${esc(c)} · ${esc(s)}</b>
@@ -1206,7 +1206,7 @@ function renderDoc(){
   if(LANG === 'en'){
     document.getElementById('v-doc').innerHTML = `
     <h2>What this site measures</h2>
-    <p>One sentence: <b>where researchers who started their careers in ${on} end up</b> — broken down
+    <p><b>Where researchers who started their careers in ${on} end up</b> — broken down
        by destination country and destination institution.</p>
     <p>It does <b>not</b> answer "which country is easiest to immigrate to", nor "what are international
        students' odds". The sample is researchers with authorship records in OpenAlex; people who left
@@ -1288,8 +1288,8 @@ function renderDoc(){
 
     <h2>How the venue board is ranked</h2>
     <ul>
-      <li>Only venues with ≥2,000 indexed works and <b>h-index ≥5</b>. The floor isn't cosmetic —
-          without it, uncited trade magazines (tens of thousands of works, h=0) flood in, inflate the
+      <li>Only venues with ≥2,000 indexed works and <b>h-index ≥5</b>. Without the h-index floor,
+          uncited trade magazines (tens of thousands of works, h=0) flood in, inflate the
           per-field counts and dilute every percentile line.</li>
       <li><code>V1</code>–<code>V4</code> are <b>within-field</b> h-index percentiles (top 10% / 30% / 60% / rest).
           <b>Comparing h-index across fields is meaningless</b>, so there is no site-wide banding.</li>
@@ -1299,7 +1299,7 @@ function renderDoc(){
           (e.g. CVPR appears as "2022 IEEE/CVF Conference on…"). <b>Treat the conference list as rough.</b></li>
     </ul>
 
-    <h2>Known limitations (stated, not hidden)</h2>
+    <h2>Known limitations</h2>
     <ul>${m.caveats.map(c => `<li>${esc(caveat(c))}</li>`).join('')}</ul>
 
     <h2>Data source</h2>
@@ -1308,7 +1308,7 @@ function renderDoc(){
   }
   document.getElementById('v-doc').innerHTML = `
     <h2>这个站在量什么</h2>
-    <p>一句话：<b>在${on}起步的科研人员，出去之后最后落在哪儿</b>——按目的国和目的高校分别统计。</p>
+    <p><b>在${on}起步的科研人员，出去之后最后落在哪儿</b>——按目的国和目的高校分别统计。</p>
     <p>它<b>不</b>回答「哪个国家好移民」，也不回答「留学生的移民成功率」。它的样本是
        OpenAlex 里有署名记录的科研人群，本科就出国、在国内没发过论文的那一批人根本不在样本里。</p>
 
@@ -1366,7 +1366,7 @@ function renderDoc(){
     <p>双挂不计入排序——它的含义本身就是暧昧的。</p>
 
     <h2>跨来源怎么比才算数</h2>
-    <p>「来源对比」页把同一个目的国、不同起点的留下率并排放。<b>这是本站唯一真正有意思的地方</b>——
+    <p>「来源对比」页把同一个目的国、不同起点的留下率并排放。
        同一个目的国，起点不同，留下率能差三到五倍，而且这个方向在几十个共有目的国上是一致的，
        不是噪音。</p>
     <p>但要看清它能比什么、不能比什么：</p>
@@ -1382,7 +1382,7 @@ function renderDoc(){
     <h2>期刊会议榜怎么排</h2>
     <ul>
       <li>只收录产出 ≥2000 篇、且 <b>h-index ≥5</b> 的期刊与会议。
-          h 的下限不是为了好看——不设它会混进大量<b>没有被引记录的行业杂志</b>
+          不设 h 的下限，会混进大量<b>没有被引记录的行业杂志</b>
           （works 一两万、h=0），把学科条目数撑大、分位线整个稀释。</li>
       <li><code>V1</code>–<code>V4</code> 是<b>学科内</b>按 h-index 的分位（前 10% / 30% / 60% / 其余）。
           <b>跨学科比 h-index 没有意义</b>，所以不做全站统一分档。</li>
@@ -1392,7 +1392,7 @@ function renderDoc(){
           （例如 CVPR 会出现「2022 IEEE/CVF Conference on…」）。<b>会议榜只能当粗略参考。</b></li>
     </ul>
 
-    <h2>已知的坑（别装看不见）</h2>
+    <h2>已知局限</h2>
     <ul>${m.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
 
     <h2>数据来源</h2>
