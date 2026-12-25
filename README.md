@@ -4,7 +4,7 @@
 
 Pick an origin and a destination to see who stayed, who returned, who holds posts in both and who moved on,
 stratified by how long they stayed. Thirteen origin countries, 1.43 million sampled authors, built on free public data
-([OpenAlex](https://openalex.org), CC0).
+([OpenAlex](https://openalex.org), CC0). The published samples were harvested in July and August 2026.
 
 **Live:** https://nickkklian.github.io/Scholar-Outflow-Lab/ — English by default, 中文 toggle in the header.
 
@@ -28,7 +28,7 @@ direction, not absolute percentages: each origin's sample frame differs (see [Ho
 ## What's on the site
 
 The site opens on a map comparing four origins, read from the published JSON. Map, Chart and Table share the same
-duration controls, and **Compare all origins** opens the full comparison. Below the map sit six research views, an
+duration controls, and **Compare all origins and destinations** opens the full comparison. Below the map sit six research views, an
 origin picker and the methodology, each with its own hash link.
 
 The **Origin Compare** view puts the same destination side by side across origins; the table above is its United
@@ -100,7 +100,7 @@ board). The Methodology page on the site links all of them.
 | Processing | Python 3 standard library only | Nothing to install |
 | Front end | Static HTML, CSS and vanilla JS with local fonts | Mobile-first, dark-mode aware, bilingual, deploys straight to GitHub Pages |
 | Hosting | GitHub Pages from `main` | The computed JSON sits in `data/` beside the page; no server |
-| Automation | launchd + a shell script | Runs once a week within the quota; see [DOCS.md](DOCS.md#automation-and-what-it-learned-the-hard-way) |
+| Automation | launchd + a shell script | Harvested within the daily quota; since every origin is in, the weekly run only recomputes. See [DOCS.md](DOCS.md#automation-and-what-it-learned-the-hard-way) |
 
 ```
 index.html              front-end entry point (EN/中文 toggle; names are stored in English, 中文 maps them back)
