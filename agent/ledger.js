@@ -43,7 +43,7 @@ export class Ledger {
       next_steps: steps.map((s, i) => ({ id: stepIds[i], step: stepLabel('en', s) })),
       no_figure_because: reading.refusals.map((r) => r.reason.replace(/_/g, ' ')),
       answer_with: !ids.length && reading.refusals.length ? 'one line of s ids from this result and no other word. The page itself gives the reason why there is no figure.'
-        : 'one line of ids and no other word. First r_none if the question is about a visa, a permit, a job, money or one person’s chances, or r_elsewhere if it brings a number of its own. Then ids from this result. The page has the values and writes every word.',
+        : 'one line of ids and no other word. First r_none if the question is about a visa, a permit, a job, money or one person’s chances, or r_elsewhere if it brings a number of its own. Then ids from this result: at most three f ids, or the four outcomes of one university. The page has the values and writes every word.',
     };
     return { action, reading, ids, stepIds, seen };
   }

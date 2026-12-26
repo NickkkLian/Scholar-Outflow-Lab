@@ -185,7 +185,7 @@ function writeAnswer({ lang, title: words, line: finding, body: parts, rest, cau
 }
 function foreign({ url, text }) {
   const { host } = new URL(url);
-  return text ? make('section', { class: 'qa-foreign' }, make('header', {}, make('b', {}, w('foreignBy', host)), make('span', { class: 'qa-tag' }, w('foreign'))), make('blockquote', { cite: url }, ...linked(text)), make('p', {}, w('foreignFoot'), ' ', make('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, w('open'))))
+  return text ? make('section', { class: 'qa-foreign' }, make('header', {}, make('b', {}, w('foreignBy', host)), make('span', { class: 'qa-tag' }, w('foreign'))), make('blockquote', { cite: url }, ...linked(text.replace(/\*\*(.+?)\*\*/g, '$1'))), make('p', {}, w('foreignFoot'), ' ', make('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, w('open'))))
     : make('p', { class: 'qa-answer' }, w('foreignNone', host));
 }
 
