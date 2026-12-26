@@ -21,10 +21,17 @@ const link = (view, params) => {
 };
 const unlessDefault = (stay) => stay === 'long' ? '' : stay;
 
+// What the opening map shows, as one word of the address: "dest:ca,de", "from:us:cn,ir", "inst:ca:Engineering:edu",
+// "at:<institution>,<institution>". The starting country and the length of stay are parameters of their own there.
+const listed = (items) => items.map(encodeURIComponent).join(',');
+const unlisted = (text) => (text || '').split(',').filter(Boolean).map(decodeURIComponent);
+export const showOf = ({ kind, of = [], to, cc, field, only, outcome = 'stay' }) => [kind,
+  ...({ dest: [listed(of)], from: [to, listed(of)], inst: [cc, encodeURIComponent(field || ''), only], at: [listed(of)] })[kind], outcome === 'stay' ? '' : outcome].map((x) => x || '').join(':').replace(/:+$/, '');
+
 export function createReadings({ load, origins }) {
   // One rate with everything that has to stand beside it.
   const figure = (data, record, stay, outcome, extra) => ({
-    type: 'rate', outcome, value: record[outcome], n: record.n, range: outcome === 'stay' && record.stay_ci || null,
+    type: 'rate', outcome, value: record[outcome], n: record.n, shares: Object.fromEntries(OUTCOMES.map((o) => [o, record[o]])), range: outcome === 'stay' && record.stay_ci || null,
     origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra,
   });
   const originIn = (data) => ({ cc: data.meta.origin, name: data.meta.origin_name });
@@ -43,7 +50,7 @@ export function createReadings({ load, origins }) {
     for (const text of destinations) {
       const cc = countryCode(text), country = data.countries.find((c) => c.cc === cc);
       if (!country) refusals.push({ reason: 'destination_not_in_data', asked: cc ? { cc } : { text }, origin: originIn(data) });
-      else if (country.strata[stay].n < floor) refusals.push({ reason: 'sample_too_small', place: placeOf(country), origin: originIn(data), floor, stay: { key: stay, ...data.meta.strata[stay] } });
+      else if (country.strata[stay].n < floor) refusals.push({ reason: 'sample_too_small', place: placeOf(country), origins: [{ ...originIn(data), n: country.strata[stay].n }], floor, stay: { key: stay, ...data.meta.strata[stay] } });
       else if (!picked.includes(country)) picked.push(country);
     }
     const qualifying = data.countries.filter((c) => c.strata[stay].n >= floor);
@@ -51,7 +58,7 @@ export function createReadings({ load, origins }) {
     const figures = (destinations.length ? picked : qualifying)
       .map((c) => figure(data, c.strata[stay], stay, outcome, { place: placeOf(c), link: link('compare', { dest: c.cc, stratum: unlessDefault(stay) }) }))
       .sort(destinations.length ? byRate : byCautious).slice(0, LISTED);
-    return { figures, order: destinations.length ? 'rate' : 'cautious', counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length ? href : null };
+    return { figures, order: destinations.length ? 'rate' : 'cautious', counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length ? href : null, view: { kind: 'dest', of: picked.map((c) => c.cc), outcome } };
   }
 
   async function compareOrigins({ destination, origins: asked = [], stay = 'long', outcome = 'stay' }) {
@@ -66,13 +73,13 @@ export function createReadings({ load, origins }) {
       const data = await load(cc), country = data.countries.find((c) => c.cc === to), record = country?.strata[stay];
       floor = data.meta.min_n_country; bounds = { key: stay, ...data.meta.strata[stay] };
       if (country) place = placeOf(country);
-      if (!record || record.n < floor) tooSmall.push(originIn(data));
+      if (!record || record.n < floor) tooSmall.push({ ...originIn(data), n: record?.n });
       else figures.push(figure(data, record, stay, outcome, { place, link: link('compare', { dest: to, stratum: unlessDefault(stay) }) }));
     }
     if (tooSmall.length && !place) refusals.push({ reason: 'destination_not_in_data', asked: to ? { cc: to } : { text: destination } });
     else if (tooSmall.length) refusals.push({ reason: 'sample_too_small', place, origins: tooSmall, floor, stay: bounds });
     figures.sort(byRate);
-    return { figures, order: 'rate', counts: figures.length ? [{ unit: 'origins', value: figures.length }] : [], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null };
+    return { figures, order: 'rate', counts: figures.length ? [{ unit: 'origins', value: figures.length }] : [], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null, view: { kind: 'from', to, of: asked.length ? figures.map((f) => f.origin.cc) : [], outcome } };
   }
 
   const instPlace = (it) => ({ cc: it.cc, name: it.country, institution: it.name });
@@ -85,14 +92,14 @@ export function createReadings({ load, origins }) {
     if (!found.length) return refuse('institution_not_listed', { asked: { text: name }, origin: who, floor });
     if (found.length > 1) return refuse('institution_unclear', { asked: { text: name }, options: found.slice(0, LISTED).map((it) => it.name) });
     const it = found[0], record = it.strata[stay], href = link('inst', { origin: from.cc === 'cn' ? '' : from.cc, stratum: unlessDefault(stay), q: it.name });
-    if (!record || record.n < floor) return { ...refuse('sample_too_small', { place: instPlace(it), origin: who, floor, stay: { key: stay, ...data.meta.strata[stay] } }), link: href };
+    if (!record || record.n < floor) return { ...refuse('sample_too_small', { place: instPlace(it), origins: [{ ...who, n: record?.n }], floor, stay: { key: stay, ...data.meta.strata[stay] } }), link: href };
     const place = instPlace(it);
     const fields = [...(it.fields?.[stay] || [])].sort((a, b) => b.n - a.n).slice(0, FIELDS_LISTED);
     return {
       figures: [...OUTCOMES.map((o) => figure(data, record, stay, o, { place, link: href })),
         ...fields.map((f) => figure(data, f, stay, 'stay', { place, field: f.field, link: href }))],
       counts: [], group: { tier: it.tier, rank: it.rank, institution: it.name, origin: who, of: data.institutions.length },
-      refusals: fields.length ? [] : [{ reason: 'no_field_sample', place }], link: href,
+      refusals: fields.length ? [] : [{ reason: 'no_field_sample', place }], link: href, view: { kind: 'at', of: [it.name] },
     };
   }
 
@@ -110,7 +117,7 @@ export function createReadings({ load, origins }) {
     if (!rows.length) return refuse('nothing_above_minimum', { origin: who, place: cc ? { cc, name: here[0].country } : null, field: label || null });
     const href = link('match', { origin: from.cc === 'cn' ? '' : from.cc, field: label, dest: cc, kind, stay: unlessDefault(stay) });
     const figures = rows.map(({ it, record }) => figure(data, record, stay, 'stay', { place: instPlace(it), field: label || undefined, link: href })).sort(byCautious);
-    return { figures: figures.slice(0, LISTED), order: 'cautious', counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc };
+    return { figures: figures.slice(0, LISTED), order: 'cautious', counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc, view: { kind: 'inst', cc: cc || '', field: label || '', only: kind } };
   }
 
   async function aboutTheData({ origin = '' } = {}) {
@@ -127,5 +134,39 @@ export function createReadings({ load, origins }) {
     };
   }
 
-  return { compare_destinations: compareDestinations, compare_origins: compareOrigins, look_up_institution: lookUpInstitution, rank_institutions: rankInstitutions, about_the_data: aboutTheData };
+  // Several reads that are one comparison (one country or one institution after the other) become one, with the same view
+  // as if they had been asked for together.
+  function together(turns) {
+    const out = [];
+    for (const turn of turns) {
+      const { view, figures } = turn.reading, f = figures[0], same = view?.of?.length && f && out.find((o) => {
+        const g = o.reading.figures[0];
+        return o.reading.view?.kind === view.kind && o.reading.view.of?.length && o.reading.view.to === view.to && o.reading.view.outcome === view.outcome && g && g.stay.key === f.stay.key && (view.kind === 'from' || g.origin.cc === f.origin.cc);
+      });
+      if (!same) { out.push(turn); continue; }
+      const pairs = [same, turn].flatMap((x) => (view.kind === 'at' ? [0] : [...x.reading.figures.keys()]).map((i) => [x.reading.figures[i], x.ids[i]]));
+      const unique = pairs.filter(([, id], i) => pairs.findIndex(([, other]) => other === id) === i).sort(([a], [b]) => byRate(a, b));
+      if (unique.length === 1) continue;
+      out[out.indexOf(same)] = { action: view.kind === 'at' ? 'compare_institutions' : turn.action, ids: unique.map(([, id]) => id), countIds: same.countIds,
+        reading: { ...same.reading, figures: unique.map(([x]) => x), order: 'rate', refusals: [...same.reading.refusals, ...turn.reading.refusals], view: { ...view, of: [...new Set([...same.reading.view.of, ...view.of])] } } };
+    }
+    return out;
+  }
+
+  // The reading an address stands for (see showOf), or null.
+  async function shown(show, { origin, stay }) {
+    const [kind, a, b, c] = String(show).split(':'), outcome = (x) => OUTCOMES.includes(x) ? x : 'stay';
+    const read = async (action, reading) => { const r = await reading; return { action, reading: r, ids: r.figures.map(() => null) }; };
+    try {
+      if (kind === 'dest') return await read('compare_destinations', compareDestinations({ origin, stay, destinations: unlisted(a), outcome: outcome(b) }));
+      if (kind === 'from') return await read('compare_origins', compareOrigins({ destination: a, stay, origins: unlisted(b), outcome: outcome(c) }));
+      if (kind === 'inst') return await read('rank_institutions', rankInstitutions({ origin, stay, country: a, field: decodeURIComponent(b || ''), kind: c }));
+      if (kind !== 'at') return null;
+      const all = await Promise.all(unlisted(a).slice(0, LISTED).map((name) => read('look_up_institution', lookUpInstitution({ origin, stay, name }))));
+      all.forEach((turn, i) => { turn.ids = turn.ids.map((_, j) => `${i}-${j}`); });
+      return together(all)[0] || null;
+    } catch { return null; }   // an address somebody changed by hand
+  }
+
+  return { together, shown, compare_destinations: compareDestinations, compare_origins: compareOrigins, look_up_institution: lookUpInstitution, rank_institutions: rankInstitutions, about_the_data: aboutTheData };
 }

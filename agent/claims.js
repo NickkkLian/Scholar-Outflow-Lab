@@ -14,7 +14,7 @@ const COMPARES = new RegExp([
 ].join('|'), 'iu');
 const GRADES = new RegExp([
   '\\b(?:high|low|strong\\w*|weak\\w*|large\\w*|small|big|good|well|poor\\w*|great|bad\\w*|many|much|few|several|rare\\w*|seldom|hardly|often|frequent\\w*|usual\\w*|typical\\w*|general\\w*|common\\w*|main\\w*|largely|likely|unlikely|tend\\w*|popular|attractive|safe\\w*|easy|easily|difficult|hard|always|never|only a|all|none|every)\\b',
-  '很|高(?!校|等)|低|多(?!年)|少(?!数)|大量|常(?!见问题)|往往|通常|一般|容易|难|倾向|总是|从不|都|全部|所有|强|弱',
+  '很|太(?!平洋|阳)|[较偏][大小]|高(?!校|等)|低|多(?!年)|少(?!数)|大量|常(?!见问题)|往往|通常|一般|容易|难|倾向|总是|从不|都|全部|所有|强|弱',
 ].join('|'), 'iu');
 const EXPLAINS = /\b(?:because|due to|thanks to|driven by|explain\w*|caused?|reflects?|as a result|therefore|which means|suggests?|shows? that|indicat\w+|impl(?:y|ies)|proves?)\b|因为|由于|所以|因此|说明|表明|意味|反映|导致/iu;
 
@@ -22,7 +22,7 @@ const OUTCOME_WORDS = {
   stay: /\bstay(?:s|ed|ing|ers?)?\b|\bremain\w*\b|\bsettle\w*\b|\bkeep(?:s|ing)?\b|\bkept\b|\bretain\w*\b|留下|留任|留在|留住/iu, ret: /\breturn\w*\b|\b(?:go|goes|went|gone|going|came|come|move[ds]?) (?:back|home)\b|回流|回国|返回|归国/iu,
   dual: /\bboth countries\b|\bdual\b|两国任职|双挂/iu, onward: /\bthird countr(?:y|ies)\b|\bonward\b|\bmoved? on\b|\belsewhere\b|转道|第三国/iu,
 };
-const ABOUT_FIGURES = /\b(?:rates?|shares?|percentages?|figures?|numbers?|samples?|ranges?|affiliat\w+|leave|leaves|left|researchers?|scholars?|people|there|here|they|them|both|former|latter|it|countr(?:y|ies)|universit(?:y|ies)|institutions?|destinations?|places?|origins?)\b|两国|国家|大学|机构|目的地|起点|比例|比率|数字|样本|范围|区间|任职|离开|研究者|学者|那里|这里|前者|后者|两者|他们/iu;
+const ABOUT_FIGURES = /\b(?:rates?|shares?|percentages?|figures?|numbers?|samples?|ranges?|affiliat\w+|leave|leaves|left|researchers?|scholars?|people|there|here|they|them|both|former|latter|it|countr(?:y|ies)|universit(?:y|ies)|institutions?|destinations?|places?|origins?)\b|两国|国家|大学|机构|目的地|起点|比例|比率|数字|样本|人数|范围|区间|任职|离开|研究者|学者|那里|这里|前者|后者|两者|他们/iu;
 
 // words: the sentence with every figure as \uFFFC; figures: the entries of those figures, in order.
 // Returns null, or why the sentence is held back: "claim" (compares, grades, explains) or "mismatch".

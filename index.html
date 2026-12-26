@@ -280,7 +280,7 @@ table.data th.num button{justify-content:flex-end;width:100%}
 /* ===== end of family layer v3.1 ===== */
 </style>
 <link rel="stylesheet" href="atlas.css?v=3.2.2">
-<link rel="stylesheet" href="agent/panel.css">
+<link rel="stylesheet" href="agent/ask.css">
 <link rel="stylesheet" href="scale.css"></head>
 <body>
 
@@ -297,7 +297,6 @@ table.data th.num button{justify-content:flex-end;width:100%}
 
 <main class="wrap" id="main" tabindex="-1">
   <h1 class="view-h" id="view-h" hidden></h1>
-  <section class="assistant" id="assistant" hidden aria-labelledby="assistant-title"></section>
   <section class="finding atlas" id="finding" hidden aria-labelledby="finding-h">
     <div class="atlas-title"><h1 id="finding-h"></h1><p class="lede" id="finding-lede"></p><span class="badge" id="finding-eyebrow"></span></div>
 <div class="map" aria-label="Researcher origin map"><div id="world-map"></div><svg class="routes" viewBox="0 0 1000 420" aria-hidden="true"><defs><linearGradient id="arc"><stop offset="0" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent)"/></linearGradient><clipPath id="route-reveal"><rect class="arc-reveal" width="1000" height="420"/></clipPath></defs><g clip-path="url(#route-reveal)"><path data-origin="ir" d="M648 154Q440 10 222 130"/><path data-origin="in" d="M717 182Q450 -10 222 130"/><path data-origin="cn" d="M789 145Q490 -50 222 130"/><path data-origin="br" d="M358 275Q250 260 222 130"/><circle cx="222" cy="130" r="6"/></g></svg><span class="destination-label">United States</span><button class="origin-label iran" data-origin="ir">Iran 74.5%</button><button class="origin-label india" data-origin="in">India 52.4%</button><button class="origin-label china" data-origin="cn">China 67.8%</button><button class="origin-label brazil" data-origin="br">Brazil 60.7%</button></div>
@@ -643,7 +642,7 @@ const VIEWS = ['match','country','inst','compare','venue','doc'];
 const [hashView, hashQuery] = location.hash.slice(1).split('?');
 // the rest of a deep link (#inst?kind=edu&q=toronto, #venue?type=journal …) is applied once, after the first data load
 let HASH_STATE = new URLSearchParams(hashQuery || '');
-const S = {data:null, venues:null, origin:(/^[a-z]{2}$/.test(HASH_STATE.get('origin') || '') ? HASH_STATE.get('origin') : 'cn'), originList:null, allData:{}, cmpDest:null, picked:[],
+const S = {data:null, venues:null, origin:(/^[a-z]{2}$/.test(HASH_STATE.get('origin') || '') ? HASH_STATE.get('origin') : 'cn'), originList:null, allData:{}, cmpDest:null, picked:[], show:'',
            view: VIEWS.includes(hashView) ? hashView : 'match', stratum:'long', sortKey:'stay', sortDir:-1,
            fCountry:'', fField:'', fKind:'', q:'',
            mField:'', mCountry:'', mKind:'', mStratum:'long',
@@ -789,7 +788,8 @@ function trapDrawer(e){
 function syncHash(){
   const q = new URLSearchParams();
   if(S.origin !== 'cn') q.set('origin', S.origin);
-  if(S.stratum !== 'long' && ['country','inst','compare'].includes(S.view)) q.set('stratum', S.stratum);
+  if(S.stratum !== 'long' && (['country','inst','compare'].includes(S.view) || S.view === 'match' && S.show)) q.set('stratum', S.stratum);
+  if(S.view === 'match' && S.show) q.set('show', S.show);   // what the opening map shows, when an answer moved it (agent/ask.js)
   if(S.view === 'country' && S.picked.length) q.set('dest', S.picked.join());
   if(S.view === 'inst'){ if(S.fKind) q.set('kind', S.fKind); if(S.fCountry) q.set('country', S.fCountry); if(S.fField) q.set('field', S.fField); if(S.q) q.set('q', S.q); }
   if(S.view === 'venue'){ if(S.vField) q.set('field', S.vField); if(S.vType) q.set('type', S.vType); if(S.vQ) q.set('q', S.vQ); }
@@ -803,7 +803,7 @@ function syncHash(){
   if(S.view === 'venue' && !(S.vSortKey === 'h' && S.vSortDir === -1)) q.set('sort', S.vSortKey + ':' + dirName(S.vSortDir));
   if(S.view === 'compare' && S.cSortKey) q.set('sort', S.cSortKey + ':' + dirName(S.cSortDir));
   const qs = q.toString();
-  history.replaceState(null, '', S.view === 'match' && !qs ? location.pathname + location.search : '#' + S.view + (qs ? '?' + qs : ''));
+  history.replaceState(history.state, '', S.view === 'match' && !qs ? location.pathname + location.search : '#' + S.view + (qs ? '?' + qs : ''));
 }
 function applyHashState(){
   const g = k => HASH_STATE.get(k) || '';
@@ -812,7 +812,7 @@ function applyHashState(){
   if(S.view === 'country') S.picked = g('dest').split(',').filter(cc => /^[a-z]{2}$/.test(cc));
   if(S.view === 'inst'){ S.fKind = set('f-kind', g('kind')); S.fCountry = set('f-country', g('country')); S.fField = set('f-field', FIELD_FROM_ZH[g('field')] || g('field')); S.q = set('f-q', g('q')); }
   if(S.view === 'venue'){ S.vType = set('v-type', g('type')); S.vQ = set('v-q', g('q')); S.vField = FIELD_FROM_ZH[g('field')] || g('field'); if(S.venues) S.vField = set('v-field', S.vField); }
-  if(S.view === 'match'){ S.mField = set('m-field', FIELD_FROM_ZH[g('field')] || g('field')); S.mCountry = set('m-country', g('dest')); S.mKind = set('m-kind', g('kind'));
+  if(S.view === 'match'){ S.show = g('show'); S.mField = set('m-field', FIELD_FROM_ZH[g('field')] || g('field')); S.mCountry = set('m-country', g('dest')); S.mKind = set('m-kind', g('kind'));
     if(['short','long','long6','all'].includes(g('stay'))) S.mStratum = set('m-stratum', g('stay')); }
   if(S.view === 'compare' && /^[a-z]{2}$/.test(g('dest'))){ S.cmpDest = g('dest'); S.cmpDestPicked = true; }
   if(g('open') && (S.view === 'inst' || S.view === 'match')) S.pendingOpen = g('open');
@@ -1073,6 +1073,16 @@ function loadData(cc){
   return fetch(`data/data-${cc}.json`).then(r => { if(!r.ok) throw new Error(`data-${cc}.json ${r.status}`); return r.json(); })
     .then(d => (S.allData[cc] = d));
 }
+// One row of the comparison: a name, the four shares, and the rate it is about (stayed, unless said otherwise).
+function findingRow({name, s, outcome = 'stay'}, attrs){
+  const ci = outcome === 'stay' && s.stay_ci ? s.stay_ci.map(pc).join('–') : '—';
+  return `<div class="f-row" ${attrs} tabindex="0" role="button">
+      <div class="f-label"><h2>${esc(name)}</h2><b class="mono">${pc(s[outcome])} <small>${sampleSize(s.n)}</small></b></div>
+      <div class="bar" role="img" aria-label="${esc(name)}: ${OUT_KEYS.map(([k]) => t('out')[k] + ' ' + pc(s[k])).join(', ')}; ${sampleSize(s.n)}; ${t('th').ci} ${ci}">${OUT_KEYS.map(([k,c]) => `<span title="${t('out')[k]} ${pc(s[k])}" style="width:${s[k]*100}%;background:${c}"></span>`).join('')}</div>
+      <div class="cmp-n">${t('th').ci} ${ci}</div>
+    </div>`;
+}
+const PERCENT_AXIS = `<div class="f-axis" aria-hidden="true">${[0,25,50,75,100].map(v => `<span>${v}%</span>`).join('')}</div>`;
 function renderFinding(){
   const focusedOrigin = document.activeElement?.closest('#finding-grid [data-origin]')?.dataset.origin;
   const box = document.getElementById('finding');
@@ -1102,11 +1112,7 @@ function renderFinding(){
     const us = (d.countries || []).find(c => c.cc === 'us');
     return us && us.strata[S.stratum] ? {cc, name: originName(d.meta), s: us.strata[S.stratum]} : null;
   }).filter(Boolean).sort((a,b) => b.s.stay - a.s.stay);
-  grid.innerHTML = rows.map(r => `<div class="f-row" data-origin="${r.cc}" tabindex="0" role="button">
-      <div class="f-label"><h2>${esc(r.name)}</h2><b class="mono">${pc(r.s.stay)} <small>${sampleSize(r.s.n)}</small></b></div>
-      <div class="bar" role="img" aria-label="${esc(r.name)}: ${OUT_KEYS.map(([k]) => t('out')[k] + ' ' + pc(r.s[k])).join(', ')}; ${sampleSize(r.s.n)}; ${t('th').ci} ${r.s.stay_ci ? r.s.stay_ci.map(pc).join('–') : '—'}">${OUT_KEYS.map(([k,c]) => `<span title="${t('out')[k]} ${pc(r.s[k])}" style="width:${r.s[k]*100}%;background:${c}"></span>`).join('')}</div>
-      <div class="cmp-n">${t('th').ci} ${r.s.stay_ci ? r.s.stay_ci.map(pc).join('–') : '—'}</div>
-    </div>`).join('') + `<div class="f-axis" aria-hidden="true">${[0,25,50,75,100].map(v => `<span>${v}%</span>`).join('')}</div>`;
+  grid.innerHTML = rows.map(r => findingRow(r, `data-origin="${r.cc}"`)).join('') + PERCENT_AXIS;
   document.getElementById('finding-chart').innerHTML = `<div class="chart">${renderCIPlot(rows.map(r => ({name:r.name, c:r.s})))}</div>`;
   if(typeof renderAtlas === 'function') renderAtlas(rows);
   if(focusedOrigin) grid.querySelector('[data-origin="'+CSS.escape(focusedOrigin)+'"]')?.focus();
@@ -1499,7 +1505,6 @@ document.getElementById('lang-btn').onclick = () => {
   LANG = LANG === 'en' ? 'zh' : 'en';
   localStorage.setItem(LANG_KEY, LANG);
   applyChrome();
-  document.dispatchEvent(new Event('atlas-language'));
   if(S.data){
     initFilters();
     stratumSeg(document.getElementById('seg-stratum'));
@@ -1554,25 +1559,26 @@ function loadOrigin(cc){
   });
 }
 
-// Moves the page to one of its own links (#compare?dest=us), the way a fresh visit to that link opens it. With push it is
-// a new step in the browser's history, so Back returns to what the visitor had. Back, Forward and an edited address
+// Moves the page to one of its own links (#compare?dest=us), the way a fresh visit to that link opens it. With push
+// (what to remember with the step) it is a new step in the browser's history, so Back returns to what the visitor had. Back, Forward and an edited address
 // come through here too.
 function openLink(hash, push){
   const [view, query] = hash.slice(1).split('?');
-  if(push) history.pushState(null, '', hash);
+  if(push) history.pushState(push, '', hash || location.pathname + location.search);
   if(document.getElementById('drawer').classList.contains('open')){ document.getElementById('drawer').classList.remove('open'); pageParts().forEach(el => { el.inert = false; }); S.openInst = null; }
   HASH_STATE = new URLSearchParams(query || '');
   S.view = VIEWS.includes(view) ? view : 'match';
   S.stratum = S.mStratum = document.getElementById('m-stratum').value = 'long';
   S.sortKey = 'stay'; S.sortDir = -1; S.vSortKey = 'h'; S.vSortDir = -1; S.cSortKey = null; S.cSortDir = 0;
-  S.cmpDest = null; S.cmpDestPicked = false;
+  S.cmpDest = null; S.cmpDestPicked = false; S.show = '';
   const asked = HASH_STATE.get('origin'), sel = document.getElementById('origin-sel');
   sel.value = (S.originList || []).some(o => o.cc === asked) ? asked : 'cn';
   return loadOrigin(sel.value);
 }
 window.addEventListener('popstate', () => openLink(location.hash));
 // What the assistant (agent/) uses of this page; the page itself does not need the assistant.
-window.Atlas = {lang: () => LANG, loadData, openLink, origins: () => ORIGINS.then(() => S.originList)};
+window.Atlas = {lang: () => LANG, loadData, openLink, origins: () => ORIGINS.then(() => S.originList), row: findingRow, axis: PERCENT_AXIS, plot: renderCIPlot, table: atlasTable,
+  state: () => ({view: S.view, show: S.show, origin: S.origin, stay: S.stratum}), tab: view => t('tabs')[view], redraw: renderFinding};
 
 // Origin list: the switcher only shows with more than one origin.
 const ORIGINS = fetch('data/origins.json').then(r => r.ok ? r.json() : null).then(m => {
@@ -1590,6 +1596,9 @@ const ORIGINS = fetch('data/origins.json').then(r => r.ok ? r.json() : null).the
 }).catch(() => loadOrigin('cn'));
 
 
+function atlasTable(rows, head) {
+  return '<div class="table-scroll"><table><thead><tr><th><button data-atlas-sort="name">' + head + '</button></th><th><button data-atlas-sort="stay">' + (LANG === 'en' ? 'Stayed' : '留下') + '</button></th><th><button data-atlas-sort="n">' + (LANG === 'en' ? 'Researchers' : '研究者人数') + '</button></th></tr></thead><tbody>' + rows.map(row => '<tr><td>' + esc(row.name) + '</td><td>' + pc(row.s.stay) + '</td><td>' + row.s.n.toLocaleString() + '</td></tr>').join('') + '</tbody></table></div>';
+}
 let atlasSelected = 'ir';
 let atlasMode = 'map';
 function renderAtlas(rows) {
@@ -1627,13 +1636,14 @@ function renderAtlas(rows) {
   document.getElementById('download').textContent = LANG === 'en' ? 'Download data' : '下载数据';
   setMapExpanded(document.getElementById('finding').classList.contains('expanded'));
   document.getElementById('affiliations-title').textContent = LANG === 'en' ? 'Last known affiliations' : '最后已知任职地';
-  document.getElementById('atlas-table').innerHTML = '<div class="table-scroll"><table><thead><tr><th><button data-atlas-sort="name">' + (LANG === 'en' ? 'Origin' : '来源') + '</button></th><th><button data-atlas-sort="stay">' + (LANG === 'en' ? 'Stayed' : '留下') + '</button></th><th><button data-atlas-sort="n">' + (LANG === 'en' ? 'Researchers' : '研究者人数') + '</button></th></tr></thead><tbody>' + rows.map(row => '<tr><td>' + esc(row.name) + '</td><td>' + pc(row.s.stay) + '</td><td>' + row.s.n.toLocaleString() + '</td></tr>').join('') + '</tbody></table></div>';
+  document.getElementById('atlas-table').innerHTML = atlasTable(rows, LANG === 'en' ? 'Origin' : '来源');
   recordsForTables(document.getElementById('atlas-table'));
   document.getElementById('atlas-table').hidden = atlasMode !== 'table';
   document.getElementById('finding-grid').hidden = atlasMode !== 'map';
   document.getElementById('finding-chart').hidden = atlasMode !== 'chart';
   document.getElementById('finding').classList.toggle('chart-view', atlasMode === 'chart');
   document.documentElement.dataset.ready = 'true';
+  document.dispatchEvent(new Event('atlas-rendered'));   // an answer of the assistant is drawn over this view
 }
 document.querySelectorAll('[data-stratum]').forEach(button => button.onclick = () => {
   S.stratum = button.dataset.stratum;
@@ -1795,6 +1805,6 @@ const openOnKey = e => { if(e.key !== 'Enter' && e.key !== ' ') return; const el
 document.getElementById('inst-body').addEventListener('keydown', openOnKey);
 document.getElementById('match-list').addEventListener('keydown', openOnKey);
 </script>
-<script type="module" src="agent/panel.js"></script>
+<script type="module" src="agent/ask.js"></script>
 </body>
 </html>

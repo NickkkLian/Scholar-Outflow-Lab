@@ -1,0 +1,156 @@
+/* Asking the atlas: the field, the answer and what an answer draws on the map. Colours and type are the page's own
+   (design-tokens.css); sizes are in its fluid unit. */
+:root { --u: var(--suite-px, 1px); }
+
+/* ---------- the field ---------- */
+.qa-form { position: relative; z-index: 4; max-width: calc(600 * var(--u)); margin: calc(16 * var(--u)) 0 0; }
+.qa-label { display: block; margin: 0 0 calc(8 * var(--u)); font: 400 calc(14 * var(--u))/1.45 var(--body); color: var(--muted); max-width: 46ch; }
+.qa-field { display: flex; align-items: center; gap: calc(4 * var(--u)); height: calc(52 * var(--u)); padding: 0 calc(6 * var(--u)) 0 calc(20 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(999 * var(--u)); box-shadow: 0 calc(4 * var(--u)) calc(16 * var(--u)) var(--shadow-color); transition: border-color var(--dur-fast) var(--ease-out); }
+.qa-field:focus-within { border-color: var(--accent); outline: calc(2 * var(--u)) solid var(--accent); outline-offset: calc(2 * var(--u)); }
+.qa-input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0; font: 400 max(16px, calc(16 * var(--u)))/1.2 var(--body); color: var(--text); cursor: text; }
+.qa-input:focus-visible { outline: 0; }
+.qa-input::placeholder { color: var(--muted); opacity: 1; }
+.qa-key-open { flex: none; display: inline-grid; place-items: center; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border: 0; border-radius: 50%; background: transparent; color: var(--muted); transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.qa-key-open svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+.qa-key-open[aria-expanded=true] { background: var(--selection); color: var(--text); }
+.qa-send { flex: none; height: calc(40 * var(--u)); padding: 0 calc(20 * var(--u)); border: 0; border-radius: calc(999 * var(--u)); background: var(--accent); color: var(--on-accent); font: 700 calc(14 * var(--u))/1 var(--body); transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.qa-send:active, .qa-key-open:active { transform: scale(var(--press-scale)); }
+.qa-send[data-stop] { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--border-strong); }
+@media (hover:hover) and (pointer:fine) { .qa-key-open:hover { background: var(--soft); color: var(--text); } .qa-ex:hover, .qa-plain:hover, .qa-trail button:hover { background: var(--soft); } }
+
+.qa-examples { position: relative; z-index: 4; display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); margin: calc(12 * var(--u)) 0 0; max-width: calc(760 * var(--u)); }
+.qa-ex, .qa-plain { min-height: calc(32 * var(--u)); padding: calc(4 * var(--u)) calc(14 * var(--u)); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(999 * var(--u)); background: var(--base); color: var(--text); font: 400 calc(13 * var(--u))/1.3 var(--body); text-align: left; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.qa-ex:active, .qa-plain:active { transform: scale(var(--press-scale)); }
+.qa-primary { min-height: calc(36 * var(--u)); padding: 0 calc(18 * var(--u)); border: 0; border-radius: calc(999 * var(--u)); background: var(--accent); color: var(--on-accent); font: 700 calc(14 * var(--u))/1 var(--body); }
+
+/* ---------- the model key (one click from the field) ---------- */
+.qa-key { position: absolute; z-index: 6; top: calc(100% + 8 * var(--u)); right: 0; width: min(calc(380 * var(--u)), 100%); padding: calc(16 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(10 * var(--u)); box-shadow: var(--shadow-2); display: grid; gap: calc(12 * var(--u)); transform-origin: top right; animation: qa-in var(--dur-base) var(--ease-out); }
+.qa-key h2 { font: 700 calc(16 * var(--u))/1.3 var(--body); letter-spacing: 0; }
+.qa-key label { display: grid; gap: calc(4 * var(--u)); font: 400 calc(12 * var(--u))/1.3 var(--body); color: var(--muted); }
+.qa-key select, .qa-key input { width: 100%; height: calc(40 * var(--u)); font-size: max(16px, calc(14 * var(--u))); cursor: text; border: calc(1 * var(--u)) solid var(--line); background: var(--base); color: var(--text); border-radius: calc(10 * var(--u)); padding: 0 calc(12 * var(--u)); }
+.qa-key select { cursor: pointer; }
+.qa-key-row { display: flex; gap: calc(8 * var(--u)); align-items: center; }
+.qa-key-row .qa-plain { background: var(--surface); }
+.qa-key p { margin: 0; font: 400 calc(12 * var(--u))/1.45 var(--body); color: var(--muted); }
+.qa-key .qa-saved { color: var(--success); font-weight: 700; }
+
+/* ---------- trail, the question, the answer ---------- */
+.qa-trail, .qa-body, .qa-notes { pointer-events: auto; }
+.qa-trail[hidden], .qa-steps[hidden], .qa-key[hidden], .qa-examples[hidden], .qa-label[hidden], .qa-pin[hidden] { display: none; }
+.qa-trail { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)); margin: 0 0 calc(12 * var(--u)); }
+.qa-trail button { display: inline-flex; align-items: center; gap: calc(6 * var(--u)); min-height: calc(32 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(8 * var(--u)); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(999 * var(--u)); background: var(--base); color: var(--text); font: 400 calc(13 * var(--u))/1.2 var(--body); transition: background-color var(--dur-fast) var(--ease-out); }
+.qa-trail .qa-back { max-width: 100%; }
+.qa-trail .qa-back span { min-width: 0; padding: calc(4 * var(--u)) 0; text-align: left; }
+.qa-trail button svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); flex: none; }
+.qa-trail .qa-earlier { padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u)); }
+.qa-history { position: absolute; z-index: 7; top: calc(100% + 6 * var(--u)); left: 0; width: min(calc(460 * var(--u)), 92vw); margin: 0; padding: calc(6 * var(--u)); list-style: none; background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(10 * var(--u)); box-shadow: var(--shadow-2); animation: qa-in var(--dur-base) var(--ease-out); transform-origin: top left; }
+.qa-history button { display: grid; justify-items: start; gap: calc(2 * var(--u)); width: 100%; min-height: calc(44 * var(--u)); padding: calc(8 * var(--u)) calc(10 * var(--u)); border: 0; border-radius: calc(6 * var(--u)); background: transparent; text-align: left; }
+.qa-history b { font: 700 calc(14 * var(--u))/1.3 var(--body); }
+.qa-history span { font: 400 calc(12 * var(--u))/1.35 var(--body); color: var(--muted); }
+.atlas-title .qa-asked { flex: 1 1 calc(200 * var(--u)); min-width: 0; margin: 0; font: 400 calc(14 * var(--u))/1.45 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.atlas-title .qa-answer { margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); font: 400 calc(15 * var(--u))/1.7 var(--body); color: var(--text); animation: qa-in var(--dur-base) var(--ease-out); }
+.atlas-title .is-stale { color: var(--muted); }
+.qa-body ul { padding-left: calc(20 * var(--u)); }
+.qa-body p + p { margin-top: calc(6 * var(--u)); }
+.qa-notes { display: grid; gap: calc(12 * var(--u)); margin: calc(8 * var(--u)) 0 0; max-width: calc(640 * var(--u)); }
+.qa-notes:empty { display: none; }
+.atlas-title .qa-note { margin: 0; font: 400 calc(13 * var(--u))/1.5 var(--body); color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)); }
+.qa-chips { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); }
+.qa-chips .qa-plain { min-height: calc(28 * var(--u)); padding: calc(2 * var(--u)) calc(10 * var(--u)); font-size: calc(12 * var(--u)); }
+
+/* ---------- a figure: part of the sentence. Value in bold over a thin range mark, then range and sample in quiet text that wraps like words ---------- */
+.fig b { font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.fig small { font-size: calc(13 * var(--u)); color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
+.fig-v { position: relative; display: inline-block; margin: 0; padding: 0 calc(3 * var(--u)); border: 0; border-radius: calc(4 * var(--u)); background: transparent; color: var(--text); font: inherit; line-height: 1.25; height: auto; min-height: 0; vertical-align: baseline; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.fig-v::before { content: ''; position: absolute; inset: calc(-4 * var(--u)) calc(-2 * var(--u)); }      /* the pointer target, larger than the ink */
+.fig-v i { position: absolute; left: calc(3 * var(--u)); right: calc(3 * var(--u)); bottom: calc(-3 * var(--u)); height: calc(2 * var(--u)); background: var(--line); border-radius: calc(2 * var(--u)); }
+.fig-v i::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--o-stay); border-radius: inherit; }
+.fig-v i::after { content: ''; position: absolute; top: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); left: var(--low); width: max(calc(3 * var(--u)), calc(var(--high) - var(--low))); background: var(--text); border-radius: calc(1 * var(--u)); }
+.fig-v[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.fig-v.is-hot:not([aria-pressed=true]) { background: var(--selection); }
+.fig-v.is-unlinked { cursor: default; }
+/* a sentence of the model that is not shown */
+.fig-held { display: inline-block; padding: 0 calc(8 * var(--u)); border: calc(1 * var(--u)) dashed var(--border-strong); border-radius: calc(4 * var(--u)); background: repeating-linear-gradient(135deg, var(--surface) 0 calc(5 * var(--u)), var(--soft) calc(5 * var(--u)) calc(10 * var(--u))); color: var(--text); font-size: calc(13 * var(--u)); line-height: 1.5; white-space: nowrap; }
+
+/* the finding, written by code, comes first; the model's words follow */
+.atlas-title .qa-finding { pointer-events: auto; margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); font: 700 calc(19 * var(--u))/1.35 var(--body); color: var(--text); letter-spacing: 0; }
+.atlas-title .qa-finding:not([hidden]) ~ .qa-body .qa-answer:first-child { margin-top: calc(6 * var(--u)); }
+
+/* ---------- while it works ---------- */
+.qa-steps { pointer-events: auto; list-style: none; margin: calc(12 * var(--u)) 0 0; padding: 0; display: grid; gap: calc(6 * var(--u)); font: 400 calc(14 * var(--u))/1.4 var(--body); color: var(--muted); }
+.qa-steps li { display: flex; align-items: center; gap: calc(10 * var(--u)); }
+.qa-steps li::before { content: ''; flex: none; width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid var(--line); border-top-color: var(--accent); animation: qa-spin 900ms linear infinite; }
+.qa-steps li[data-done] { color: var(--text); }
+.qa-steps li[data-done]::before { animation: none; border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--base); }
+.qa-steps li[data-wait]::before { animation: none; border-color: var(--line); }
+@keyframes qa-spin { to { transform: rotate(1turn); } }
+@keyframes qa-in { from { opacity: 0; transform: translateY(var(--motion-distance)); } }
+.qa-arc.is-pending { stroke-dasharray: 4 6; opacity: .7; }
+.qa-pin.is-pending { color: var(--muted); }
+.qa-row.is-pending .bar { opacity: .45; }
+
+/* ---------- consent, and another site's answer ---------- */
+.qa-consent { padding: calc(16 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(10 * var(--u)); box-shadow: var(--shadow-1); display: grid; gap: calc(12 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
+.qa-consent h2 { font: 700 calc(16 * var(--u))/1.35 var(--body); letter-spacing: 0; }
+.qa-consent p, .atlas-title .qa-consent p { margin: 0; font: 400 calc(14 * var(--u))/1.5 var(--body); color: var(--text); }
+.qa-consent q { quotes: none; padding: calc(2 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u)); background: var(--soft); font-weight: 700; }
+.qa-consent-row { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); }
+.qa-consent-row .qa-plain { background: var(--surface); min-height: calc(36 * var(--u)); font-size: calc(14 * var(--u)); }
+.qa-foreign { padding: calc(14 * var(--u)) calc(16 * var(--u)); border: calc(1 * var(--u)) dashed var(--border-strong); border-radius: calc(10 * var(--u)); background: var(--soft); display: grid; gap: calc(10 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
+.qa-foreign header { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)); padding: 0; }
+.qa-foreign header b { font: 700 calc(14 * var(--u))/1.3 var(--body); }
+.qa-foreign .qa-tag { padding: calc(2 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u)); background: var(--text); color: var(--base); font: 700 calc(12 * var(--u))/1.4 var(--body); }
+.qa-foreign blockquote { margin: 0; font: 400 calc(14 * var(--u))/1.5 var(--body); white-space: pre-line; overflow-wrap: anywhere; }
+.qa-foreign p, .atlas-title .qa-foreign p { margin: 0; font: 400 calc(12 * var(--u))/1.45 var(--body); color: var(--muted); }
+
+/* ---------- the atlas under an answer ---------- */
+.atlas.has-qa .atlas-title .badge { display: none; }
+.atlas.has-qa .atlas-title { z-index: 5; }
+.atlas-title .qa-limit { font-size: calc(14 * var(--u)); color: var(--text); }
+#finding-grid .qa-row.is-pending .bar::after { display: none; }
+.atlas[data-qa-view] .routes path[data-origin], .atlas[data-qa-view] .origin-label[data-origin], .atlas[data-qa-view] .destination-label:not(.qa-origin) { display: none; }
+.qa-pin.is-hot:not([aria-pressed=true]) { background: var(--selection); }
+span.qa-pin { display: inline-flex; align-items: center; font-weight: 700; }
+.qa-origin { left: auto; top: auto; transform: translate(12%, 30%); }
+#finding-grid .qa-row.is-hot:not([aria-pressed=true]) { background: var(--soft); }
+#finding-grid .qa-row .bar { position: relative; overflow: visible; }
+.selected-origin .qa-basis { display: block; margin-top: calc(4 * var(--u)); font: 400 calc(12 * var(--u))/1.5 var(--body); color: var(--muted); }
+
+@media (min-width:1101px) {
+  .atlas.has-qa .map { transform: translateY(var(--qa-shift-px, 0px)); transition: transform 220ms var(--ease-out); }
+  .atlas.has-qa[data-qa-view] .selected-origin { display: none; }
+  .atlas.has-qa .atlas-title { max-width: 60%; }
+  .qa-examples { max-width: 60%; }
+}
+@media (max-width:1100px) and (min-width:701px) {
+  .atlas.has-qa .map { position: relative; top: auto; margin-top: calc(24 * var(--u)); }
+  .atlas.has-qa .comparison { margin-top: calc(16 * var(--u)); }
+}
+@media (max-width:700px) {
+  .qa-form { position: sticky; top: 0; z-index: 8; margin: calc(8 * var(--u)) calc(-16 * var(--u)) 0; padding: calc(8 * var(--u)) calc(16 * var(--u)); background: var(--base); max-width: none; }
+  .qa-label { font-size: calc(13 * var(--u)); }
+  .qa-field { height: 52px; padding-left: 16px; }
+  .qa-send, .qa-key-open { height: 44px; } .qa-key-open { width: 44px; }
+  .qa-key { left: calc(16 * var(--u)); right: calc(16 * var(--u)); width: auto; top: calc(100% - 4 * var(--u)); }
+  .qa-examples { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-16 * var(--u)); padding: calc(2 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u)); scrollbar-width: none; }
+  .qa-ex { flex: none; min-height: 40px; }
+  .qa-trail button, .qa-plain { min-height: 40px; }
+  .atlas-title .qa-asked { flex-basis: 100%; white-space: normal; }
+  .atlas-title .qa-answer { font-size: 15px; line-height: 1.75; }
+  .qa-trail .qa-back span { padding: 0; }
+  .atlas-title .qa-finding { font-size: 18px; }
+  .fig-v::before { inset: -12px -6px; }   /* 40 px or more to the finger, the lines stay where they are */
+  .fig small { font-size: 13px; }
+  .atlas.has-qa .atlas-title .lede:not(.qa-answer) { margin-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qa-steps li::before { animation: none; border-color: var(--accent); }
+  .atlas.has-qa .map { transition: none; }
+  .qa-key, .qa-history, .qa-answer, .qa-consent, .qa-foreign { animation: none; }
+}
+
+/* the page styles every input and button; these win over it */
+.qa-field .qa-input, .qa-field .qa-input:focus, .qa-field .qa-input:focus-visible { outline: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
+.qa-history button { height: auto; text-align: left; }
+.qa-history b, .qa-history span { text-align: left; }
+.qa-history button { justify-content: stretch; align-content: center; }

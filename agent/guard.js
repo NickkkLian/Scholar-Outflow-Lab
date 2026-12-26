@@ -73,6 +73,7 @@ const IDIOMS = [
   /\b95 ?% ?(?:confidence )?(?:intervals?|ranges?|CI)\b|95 ?% ?(?:的)?(?:置信)?区间/gi, /\bone(?=\s+(?:of|or|another|country|side|caution|thing|figure|more thing)\b(?! every))|\b(?:no|each|which|every|another|this|that|the) one\b(?! in)/gi,
   /\bmostly visiting\b/gi,
 ];
+const TOO_SMALL = /\b(?:the |this )?(?:samples?|groups?) (?:is|are|was|were) too small(?: for a (?:rate|figure))?\b|\b(?:too few|not enough) (?:people|researchers)(?: in the sample)?(?: for a (?:rate|figure))?\b|样本(?:人数)?(?:太|过)(?:少|小)|人数(?:太|过)少/gi;
 const ONE_AS_CLAIM = new RegExp(`(?:只有|仅有?|不到|不足|超过|多达|大?约|近)一|一[个位名](?:${PEOPLE_ZH})|\\b(?:only|just|exactly|about|around|nearly|almost|over|under|than|least) one\\b`, 'i');
 
 const COUNTED = {
@@ -139,6 +140,8 @@ export function guard(raw, { ledger, question = '', atlas }) {
   }
   keep(new RegExp(`\\b(?:the|these|those|all|between|other)\\s+(${NUM})\\b(?![\\s-]*(?:third|quarter|fift|tent|hundred|thousand|million|per ?cent|%|in\\b|out\\b|times|fold|point|\\d|${PEOPLE}))`, 'gi'), (_, n) => toNumber(n) > 1 && Object.values(counts).some((set) => set.has(toNumber(n))));
   if (!claimsOne) for (const re of IDIOMS) keep(re, undefined, true);
+  // True when the code refused a figure for that reason.
+  if (ledger.turn.some((t) => t.reading.refusals.some((r) => r.reason === 'sample_too_small' || r.reason === 'nothing_above_minimum'))) keep(TOO_SMALL);
 
   // 3. Sentence by sentence. A line is a paragraph or a list item.
   const blocks = [], keptLines = [];
@@ -149,6 +152,7 @@ export function guard(raw, { ledger, question = '', atlas }) {
     if (!line.trim()) continue;
     const numbered = mark(line.trim()[0]), item = /^\s*[-•–+]\s+/.exec(line)?.[0] ?? (numbered?.text && /^ *\d{1,2}[.)、] +$/.test(numbered.text) ? line.slice(0, line.indexOf(line.trim()[0]) + 1) : null);
     const body = item === null ? line : line.slice(item.length);
+    let bits = [];                            // what is shown: text, ids, and a mark where a sentence was left out
     const kept = body.split(/(?<=[。！？；!?])|(?<=(?<!\b(?:\p{Lu}|St|vs|e\.g|i\.e|approx|etc|No|Dr|cf))\.)(?=\s)/u).filter((sentence) => {
       const words = restore(sentence, () => ' '), ids = idsIn(sentence);
       const topic = VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null;
@@ -156,13 +160,17 @@ export function guard(raw, { ledger, question = '', atlas }) {
       const claim = !topic && !quantity && heldBack(bare(sentence), ids.map((m) => ledger.entries.get(m.id)));
       const good = !topic && !quantity && !claim;
       if (topic) { if (!DISCLAIMS.test(words)) topics.add(topic); } else if (quantity) withheld++; else if (claim) claims++;
+      if (good) bits.push(restore(sentence)); else if (!topic && bits.at(-1) !== null) bits.push(null);
       (good ? cited : lost).push(...ids.filter((m) => m.known).map((m) => m.id));
       return good;
     }).join('').trim();
-    if (!/[\p{L}\uE000-\uF8FF]/u.test(kept)) continue;
-    const whole = restore(kept);
-    keptLines.push((item === null ? '' : '- ') + whole);
-    blocks.push({ kind: item === null ? 'p' : 'li', parts: whole.split(/(\[\[[a-z]\d+\]\])/).filter(Boolean).map((part) => { const id = /^\[\[([a-z]\d+)\]\]$/.exec(part); return id ? { id: id[1] } : { text: part }; }) });
+    const some = /[\p{L}\uE000-\uF8FF]/u.test(kept);
+    if (some) keptLines.push((item === null ? '' : '- ') + restore(kept)); else bits = bits.filter((b) => b === null);
+    if (!bits.length) continue;
+    const parts = bits.flatMap((bit) => bit === null ? [{ held: true }] : bit.split(/(\[\[[a-z]\d+\]\])/).filter(Boolean).map((part) => { const id = /^\[\[([a-z]\d+)\]\]$/.exec(part); return id ? { id: id[1] } : { text: part }; }));
+    if (parts[0].text) parts[0].text = parts[0].text.trimStart();
+    if (parts.at(-1).text) parts.at(-1).text = parts.at(-1).text.trimEnd();
+    blocks.push({ kind: item === null ? 'p' : 'li', parts });
   }
   return { blocks, kept: keptLines.join('\n'), cited: [...new Set(cited)], lost: [...new Set(lost)].filter((id) => !cited.includes(id)), withheld, claims, topics };
 }

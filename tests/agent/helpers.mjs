@@ -11,6 +11,6 @@ export async function turn(question, reads, text, { conversation = new Conversat
   for (const [action, args] of reads) views.push(await conversation.read(action, args));
   const written = typeof text === 'function' ? text(views) : text, answer = await conversation.answer(question, written, partners);
   // What the model wrote and the reader sees: the figures come from code, so they are left out here.
-  const prose = answer.blocks.map((b) => b.parts.map((p) => p.text ?? '[figure]').join('')).join('\n');
+  const prose = answer.blocks.map((b) => b.parts.map((p) => p.held ? '' : p.text ?? '[figure]').join('').replace(/ {2,}/g, ' ').trim()).filter(Boolean).join('\n');
   return { answer, views, prose, text: asText(answer), written, conversation };
 }

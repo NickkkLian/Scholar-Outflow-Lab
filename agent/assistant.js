@@ -10,42 +10,63 @@ import { getSelectedByokProfile, loadTabByokSetup } from '../runtime/byok.js';
 import { conversation } from './site-actions.js';
 
 const BASE = new URL('..', import.meta.url).href.replace(/\/$/, '');
+const USED_UP = 'allowance-used-up';   // relay/relay.js puts this in the place of a model's name
 
 export class Assistant {
-  // onStep(kind, name): "reading" (the atlas) or "asking" (another site, by name). onConsent(info): "allow" or "decline".
-  constructor({ onStep, onConsent }) { this.onStep = onStep; this.onConsent = onConsent; }
+  // onConsent(info): "allow" or "decline". onAsking(name): another site is being asked.
+  constructor({ onConsent, onAsking }) { this.onConsent = onConsent; this.onAsking = onAsking; this.running = Promise.resolve(); }
 
   // Loads the network with the visitor's key, if there is one. Again after the key changed.
   async start() {
-    const trace = new TraceBus(), setup = loadTabByokSetup(getSelectedByokProfile());
+    const trace = new TraceBus(), setup = loadTabByokSetup(getSelectedByokProfile()), history = this.engine?.history;
     const engine = new Engine({ originUrl: BASE, trace, sandboxWorkerUrl: `${BASE}/runtime/sandbox-worker.js`, byokKey: setup.key, routerOverride: setup.router, modelOverride: setup.model });
     await engine.loadTop();
-    engine.onConsent = this.onConsent;
+    if (history) engine.history = history;
+    engine.onConsent = async (info) => {
+      const decision = this.stopper.signal.aborted ? 'decline' : await this.onConsent(info);
+      // Listed from the yes on, so that a site that gives no answer is named too.
+      if (decision === 'allow') this.partners.push({ name: info.peerLabel, url: `https://${info.peerOrigin}/`, host: info.peerOrigin, text: '' });
+      return decision;
+    };
     engine.onActionConfirm = async () => false;   // no action of this site changes anything, so there is nothing to confirm
+    // Stop: the runtime has no switch for it, but its model calls take a signal.
+    const { llm } = engine.top, chat = llm.chat.bind(llm);
+    llm.chat = (call) => chat({ ...call, signal: AbortSignal.any([call.signal, this.stopper.signal].filter(Boolean)) });
     trace.addEventListener('event', ({ detail }) => this.follow(detail));
     this.engine = engine;
-    this.hasKey = !!setup.key || engine.publisherFundedLLM === true;
+    this.hasOwnKey = !!setup.key;
+    this.canAsk = !!setup.key || engine.publisherFundedLLM === true;
   }
 
   follow(event) {
-    if (event.kind === 'remote_call' && event.phase === 'start') {
-      this.onStep('asking', event.brand);
-      this.partners.push({ span: event.id, name: event.brand || event.peerOrigin, url: new URL('.', event.fetchedUrls.manifest).href, origin: event.peerOrigin, text: '' });
-    } else if (event.kind === 'agent_result' && event.phase === 'note') {
-      const partner = this.partners.findLast((p) => p.origin === event.origin);
+    if (event.kind === 'remote_call' && event.phase === 'start') this.onAsking(event.brand || event.peerOrigin);
+    else if (event.kind === 'agent_result' && event.phase === 'note') {
+      const partner = this.partners.findLast((p) => p.host === event.origin);
       if (partner) partner.text = String(event.text || '').trim();   // the partner's front agent speaks last
-    } else if (event.kind === 'tool' && event.phase === 'start') this.onStep('reading');
+    } else if (event.kind === 'consent' && event.decision === 'declined') this.declined = true;
+    else if (event.respModel === USED_UP) this.usedUp = true;
   }
 
+  // The answer, or {stopped}, or {usedUp}.
   async ask(question) {
+    await this.running;                      // a stopped turn may still be on its way out; its reads are not this turn's
+    this.stopper = new AbortController();
+    Object.assign(this, { partners: [], declined: false, usedUp: false });
     conversation.ledger.beginTurn();
-    this.partners = [];
-    const { text } = await this.engine.runTurn(question);
-    const answer = await conversation.answer(question, text, this.partners);
-    const last = this.engine.history.at(-1);
-    if (last?.role === 'assistant') last.content = answer.kept || 'The page showed the figures that were read.';
-    return answer;
+    const { engine, stopper } = this, before = [...engine.history], run = engine.runTurn(question);
+    this.running = run.then(() => {}, () => {});
+    try {
+      const { text } = await run;
+      if (stopper.signal.aborted || this.usedUp) { engine.history = before; return stopper.signal.aborted ? { stopped: true } : { usedUp: true }; }
+      const answer = await conversation.answer(question, text, this.partners, this.declined);
+      const last = engine.history.at(-1);
+      if (last?.role === 'assistant') last.content = answer.kept || 'The page showed the figures that were read.';
+      return answer;
+    } catch (error) {
+      if (stopper.signal.aborted) return { stopped: true };
+      throw error;
+    }
   }
 
-  forget() { conversation.forget(); this.engine.resetHistory(); }
+  stop() { this.stopper?.abort(new DOMException('Stopped by the visitor', 'AbortError')); }
 }

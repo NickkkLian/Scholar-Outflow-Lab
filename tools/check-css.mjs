@@ -29,8 +29,8 @@ import { fileURLToPath } from 'node:url';
    can hold only the site). check-css-known.json stays beside this file either way. */
 const FILE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const HERE = path.basename(FILE_DIR) === 'tools' ? path.dirname(FILE_DIR) : FILE_DIR;
-/* runtime/ is the organiser's agent runtime, copied unchanged; the page shows none of its panel. */
-const IGNORE = new Set(['node_modules', '.git', 'vendor', '__pycache__', 'dist', 'build', 'runtime']);
+/* runtime/ is the organiser's agent runtime, copied unchanged; the page shows none of its panel. relay/ is a server. */
+const IGNORE = new Set(['node_modules', '.git', 'vendor', '__pycache__', 'dist', 'build', 'runtime', 'relay']);
 
 /* The files are found rather than listed, so this file is the same in every repository that uses it: some keep their
    CSS in .css files beside the page, some keep it in a <style> block inside the page, and both count as rules. */
@@ -158,9 +158,9 @@ function readSheets(swap) {
   }
   /* A script can carry its own stylesheet as strings and put it into the page at run time — the shared appearance
      kit does, which is why its .nl-* classes read as unstyled until this looked inside the script too. Any string
-     literal that is a rule (a selector, a brace, a declaration with a colon) counts as a sheet. Not in agent/: its
-     styles are in agent/panel.css, and its sentences with ${…} in them would read as rules. */
-  for (const js of SOURCES.filter((f) => f.endsWith('.js') && !f.startsWith('agent/'))) {
+     literal that is a rule (a selector, a brace, a declaration with a colon) counts as a sheet. Not in agent/ and
+     bridge/: their styles are in agent/ask.css, and sentences with ${…} in them would read as rules. */
+  for (const js of SOURCES.filter((f) => f.endsWith('.js') && !/^(agent|bridge)\//.test(f))) {
     const rules = [];
     for (const lit of text(js).matchAll(/(['"`])((?:[^\\\n]|\\.)*?)\1/g)) {
       const v = lit[2];
