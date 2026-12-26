@@ -60,7 +60,9 @@ export class Conversation {
   // declined: the visitor did not want another site to be asked. turns: what was read for it.
   async answer(question, text, { partners = [], declined = false, lang = langOf(question), turns: read = this.ledger.turn } = {}) {
     const { ledger } = this, say = SAY[lang], ids = ledger.named(text), marker = MARKER.exec(String(text ?? '').trim())?.[0];
-    const picked = (type) => ids.filter((id) => ledger.entries.get(id)?.type === type), rates = picked('rate'), turns = this.readings.together(read);
+    // With nothing read now, a figure of an earlier answer counts only for the countries it is about.
+    const asked = read.length ? [] : countriesIn(question), isAsked = ({ origin, place }) => !asked.length || asked.some((cc) => cc === origin.cc || cc === place.cc);
+    const picked = (type) => ids.filter((id) => ledger.entries.get(id)?.type === type), rates = picked('rate').filter((id) => isAsked(ledger.entries.get(id))), turns = this.readings.together(read);
     // The view: the reading that holds every figure named, else that of the first one, else the first one with figures, else a route with too few people,
     // else, when nothing of the kind was read now, the earlier reading of that figure ("how many people is that?").
     const holds = (turn) => turn.ids.includes(rates[0]), main = turns.find((turn) => rates.length && rates.every((id) => turn.ids.includes(id))) || turns.find(holds) || turns.find(rated) || (turns.some(thin) ? undefined : this.earlier.findLast(holds)), seen = main || turns.find(thin);

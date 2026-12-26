@@ -35,6 +35,7 @@ const BREAKS = [
   ['a range is as wide as the share is large', 'agent/readings.js', 'p * (1 - p) / n', 'p / n'],
   ['"returned" is said with the words of "stayed"', 'agent/finding.js', '[did, at] = DID[lang][outcome]', '[did, at] = DID[lang].stay'],
   ['the atlas talks after the answer of another site', 'agent/conversation.js', 'const answered = partners.some((p) => p.text);', 'const answered = false;'],
+  ['an earlier figure answers for another country', 'agent/conversation.js', '!asked.length || asked.some', 'true || asked.some'],
   ['two reads, and the view of the wrong one', 'agent/conversation.js', 'rates.every((id) => turn.ids.includes(id))', 'false'],
   ['the hour of a visitor is told as the end of the free questions', 'agent/reach.js', "? 'hour' : 'total'", "? 'total' : 'total'"],
   ['the place the question names is lost', 'agent/conversation.js', 'await this.#placeIn(question)', 'undefined'],

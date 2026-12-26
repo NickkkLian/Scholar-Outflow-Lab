@@ -158,6 +158,17 @@ test('the relay in the manifest is the one of wrangler.toml, an own key does not
   }
 });
 
+test('nothing read, and the question names another country than an earlier figure: that figure is no answer', async () => {
+  // Seen with the real model on Dec 26: a question about India and the UK was answered with Iran and Canada.
+  for (const [q, first, other] of [['My professor says 85 percent of Indian researchers stay in the UK. Is that right?', 'I am from Iran. Canada or Germany?', 'Canada'], ['听说印度人去英国八成都留下了，真的吗？', '伊朗出发，加拿大还是德国？', '加拿大']]) {
+    const { conversation } = await turn(first, [IRAN], 'f1 f2'), { answer, text } = await turn(q, [], 'r_elsewhere f1', { conversation });
+    assert.equal(answer.title, REPLIES.r_elsewhere[answer.lang].title);
+    assert.doesNotMatch(text, new RegExp(`${other}[:：] ?\\d`));
+    assert.match((await turn('How many people is that for Canada?', [], 'f1', { conversation })).text, /1,687 people/);
+    assert.match((await turn('How many people is that?', [], 'f1', { conversation })).text, /1,687 people/);
+  }
+});
+
 // ---- always there ----
 const NOTHING_READ = ['', 'You will get a visa.', 'f1 p3 s2', '[[f1]]', '74%', '你可以留下。'];
 test('every answer ends with what the shares are not about, in its language', async () => {
