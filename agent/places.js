@@ -16,7 +16,8 @@ const NAMES = new Map();   // plain name -> country code, for every country, cov
 for (const lang of ['en', 'zh']) {
   const intl = new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' });
   for (let i = 0; i < 676; i++) {
-    const code = String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26);
+    // Through Intl.Locale, because retired codes carry a present name too: DD is also called Germany.
+    const code = new Intl.Locale('und', { region: String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26) }).region;
     const name = intl.of(code);
     if (name && !NAMES.has(plain(name))) NAMES.set(plain(name), code.toLowerCase());
   }
@@ -28,7 +29,9 @@ for (const [cc, names] of Object.entries(ALSO)) for (const name of names) NAMES.
 export function countryCode(text) {
   const key = plain(text);
   if (NAMES.has(key)) return NAMES.get(key);
-  return /^[a-z]{2}$/.test(key) && [...NAMES.values()].includes(key) ? key : null;
+  if (!/^[a-z]{2}$/.test(key)) return null;
+  const code = new Intl.Locale('und', { region: key }).region.toLowerCase();
+  return [...NAMES.values()].includes(code) ? code : null;
 }
 
 // The countries a sentence names as a starting point ("from France", "来自法国", "法国的研究者").
@@ -63,4 +66,15 @@ export function institutionsNamed(institutions, text) {
   const initials = pick((x) => x.name.split(' ').filter((w) => !['of', 'and', 'the', 'for', 'in', 'at', 'de', 'la'].includes(w)).map((w) => w[0]).join('') === key.replace(/ /g, ''));
   if (initials.length && !key.includes(' ')) return initials;
   return pick((x) => key.split(' ').every((w) => x.name.split(' ').includes(w)));
+}
+
+// Where a text names a country, in either language: [{cc, at}]. "US" and "UK" only in capitals.
+const pattern = (names) => names.sort((a, b) => b.length - a.length).map((n) => n.replace(/ /g, '[\\s-]+')).join('|');
+const LATIN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern([...NAMES.keys()].filter((n) => !/\p{Script=Han}/u.test(n) && n.length > 3))})(?![\\p{L}\\p{N}])`, 'gu');
+const HAN = new RegExp(pattern([...NAMES.keys()].filter((n) => /\p{Script=Han}/u.test(n))), 'gu');
+const SHORT = /(?<![\p{L}\p{N}])(?:U\.?S\.?A?|U\.?K\.?|UAE)(?![\p{L}\p{N}])/gu;
+export function countriesIn(text) {
+  const flat = String(text).toLowerCase().replace(/[ıİ]/g, 'i').split('').map((c) => c.normalize('NFKD')[0]).join('');   // same length as the text
+  const found = [...flat.matchAll(LATIN), ...String(text).matchAll(HAN), ...String(text).matchAll(SHORT)];
+  return found.map((m) => ({ cc: NAMES.get(plain(m[0]).replace(/ /g, m[0].includes('.') ? '' : ' ')), at: m.index })).filter((m) => m.cc).sort((a, b) => a.at - b.at);
 }

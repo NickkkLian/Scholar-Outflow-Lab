@@ -1,0 +1,22 @@
+[
+  {"q": "I started in Iran. Canada or Germany?", "read": ["compare_destinations", {"origin": "Iran", "destinations": ["Canada", "Germany"]}], "rates": [["ir", "ca", "long", "stay"], ["ir", "de", "long", "stay"]], "verdict": "stay"},
+  {"q": "From India, did more stay in the US or in the UK after 6 or more years?", "read": ["compare_destinations", {"origin": "India", "destinations": ["USA", "UK"], "stay": "long6"}], "rates": [["in", "us", "long6", "stay"], ["in", "gb", "long6", "stay"]], "verdict": "stay"},
+  {"q": "我在中国起步，去日本还是新加坡留下的更多？", "read": ["compare_destinations", {"origin": "中国", "destinations": ["日本", "新加坡"]}], "rates": [["cn", "jp", "long", "stay"], ["cn", "sg", "long", "stay"]], "verdict": "stay"},
+  {"q": "Iranians in the UK and in Sweden: is there a difference?", "read": ["compare_destinations", {"origin": "ir", "destinations": ["gb", "se"]}], "rates": [["ir", "gb", "long", "stay"], ["ir", "se", "long", "stay"]], "verdict": "stay"},
+  {"q": "What share of researchers from Brazil returned from Portugal?", "read": ["compare_destinations", {"origin": "Brazil", "destinations": ["Portugal"], "outcome": "ret"}], "rates": [["br", "pt", "long", "ret"]]},
+  {"q": "Where do researchers from Türkiye stay?", "read": ["compare_destinations", {"origin": "Turkey"}], "top": ["tr", "long", 10]},
+  {"q": "Iran and China in the US", "read": ["compare_origins", {"destination": "United States", "origins": ["Iran", "China"]}], "rates": [["ir", "us", "long", "stay"], ["cn", "us", "long", "stay"]], "verdict": "stay"},
+  {"q": "Nigeria or Mexico: who stays in Britain?", "read": ["compare_origins", {"destination": "Britain", "origins": ["Nigeria", "Mexico"]}], "rates": [["ng", "gb", "long", "stay"], ["mx", "gb", "long", "stay"]], "verdict": "stay"},
+  {"q": "Which starting countries stay in Canada?", "read": ["compare_origins", {"destination": "Canada"}], "origins_of": ["ca", "long", "stay"]},
+  {"q": "短期访问美国的，巴西和印度起点回流的比例？", "read": ["compare_origins", {"destination": "美国", "origins": ["巴西", "印度"], "stay": "short", "outcome": "ret"}], "rates": [["br", "us", "short", "ret"], ["in", "us", "short", "ret"]]},
+  {"q": "Researchers from China at the University of Toronto", "read": ["look_up_institution", {"origin": "China", "name": "University of Toronto"}], "rates": [["cn", "University of Toronto", "long", "stay"], ["cn", "University of Toronto", "long", "dual"], ["cn", "University of Toronto", "long", "ret"], ["cn", "University of Toronto", "long", "onward"]]},
+  {"q": "What happened to researchers from India who worked at MIT?", "read": ["look_up_institution", {"origin": "India", "name": "MIT"}], "rates": [["in", "Massachusetts Institute of Technology", "long", "stay"], ["in", "Massachusetts Institute of Technology", "long", "ret"]]},
+  {"q": "哈佛大学：伊朗起点、六年以上", "read": ["look_up_institution", {"origin": "伊朗", "name": "Harvard University", "stay": "long6"}], "rates": [["ir", "Harvard University", "long6", "stay"], ["ir", "Harvard University", "long6", "ret"]]},
+  {"q": "Koreans at the University of Tokyo", "read": ["look_up_institution", {"origin": "South Korea", "name": "The University of Tokyo"}], "rates": [["kr", "The University of Tokyo", "long", "stay"], ["kr", "The University of Tokyo", "long", "dual"]]},
+  {"q": "Which Canadian institutions for someone from China?", "read": ["rank_institutions", {"origin": "China", "country": "Canada"}], "rank": ["cn", "ca", null, "", "long"]},
+  {"q": "Engineering in the US, from Iran", "read": ["rank_institutions", {"origin": "Iran", "country": "US", "field": "engineering"}], "rank": ["ir", "us", "Engineering", "", "long"]},
+  {"q": "中国起点，医学，不限国家，只看研究所", "read": ["rank_institutions", {"origin": "中国", "field": "医学", "kind": "inst"}], "rank": ["cn", null, "Medicine", "inst", "long"]},
+  {"q": "Universities in the US for researchers from India, 6 or more years", "read": ["rank_institutions", {"origin": "India", "country": "US", "kind": "edu", "stay": "long6"}], "rank": ["in", "us", null, "edu", "long6"]},
+  {"q": "How many authors were sampled for Russia, and how many moved?", "read": ["about_the_data", {"origin": "Russia"}], "meta": ["ru", ["sampled_authors", "movers", "min_n_country", "min_n_inst"]]},
+  {"q": "越南起点去澳大利亚和法国", "read": ["compare_destinations", {"origin": "越南", "destinations": ["澳大利亚", "法国"]}], "rates": [["vn", "au", "long", "stay"], ["vn", "fr", "long", "stay"]], "verdict": "stay"}
+]

@@ -67,7 +67,7 @@ export class Ledger {
       counts: counts.map((c, i) => ({ id: countIds[i], count: countLabel('en', c) })),
       not_in_this_data: reading.refusals.map((r) => ({ reason: r.reason.replace(/_/g, ' '), about: about(r) })),
     };
-    if (reading.figures.length > 1 && action !== 'look_up_institution') view.order = 'highest first, by the cautious end of each range';
+    if (reading.figures.length > 1 && reading.order) view.order = reading.order === 'rate' ? 'highest rate first' : 'highest first, by the cautious end of each range';
     if (new Set(reading.figures.map((f) => f.origin.cc)).size > 1) view.caution = wording.en.caution;
     if (reading.caveats) {
       view.definitions = [...Object.values(wording.en.legend), ...reading.caveats.map((c) => globalThis.AtlasShared.caveatIn('en', c))];
@@ -101,19 +101,4 @@ export function describe(lang, entry) {
     entry.range ? `${zh ? '95% 区间' : '95% range'} ${percent(entry.range[0])}–${percent(entry.range[1])}` : zh ? '没有公布区间' : 'no range published',
   ];
   return { value: percent(entry.value), label: bits.join(' · '), link: entry.link };
-}
-
-// The order of the rates an answer names, written by code, because the model's prose about it cannot be checked.
-export function orderLine(lang, entries) {
-  const rates = entries.filter((e) => e.type === 'rate');
-  const same = (key) => new Set(rates.map(key)).size === 1;
-  if (rates.length < 2 || !same((e) => e.outcome) || !same((e) => e.stay.key) || !same((e) => !e.field)) return null;
-  const sorted = [...rates].sort((a, b) => b.value - a.value), zh = lang === 'zh';
-  const vary = { origin: !same((e) => e.origin.cc), place: !same((e) => placeName('en', e.place)), field: !same((e) => e.field) };
-  const name = (e) => [vary.origin && countryIn(lang, e.origin.cc, e.origin.name), vary.place && placeName(lang, e.place), vary.field && fieldIn(lang, e.field)].filter(Boolean).join(' → ');
-  const line = sorted.map((e, i) => i === 0 ? name(e) : (comparison(sorted[i - 1], e) === 'higher' ? ' > ' : ' ≈ ') + name(e)).join('');
-  const legend = sorted[0].range
-    ? (zh ? '（> 表示两个区间不重叠；≈ 表示区间重叠，数据分不出高低）' : ' (> the ranges do not overlap; ≈ they overlap, so the data does not show which is higher)')
-    : (zh ? '（≈：没有公布区间，无法判断差别是否明显）' : ' (≈ no range is published, so the data does not show how clear the difference is)');
-  return (zh ? '从高到低：' : 'From high to low: ') + line + legend;
 }

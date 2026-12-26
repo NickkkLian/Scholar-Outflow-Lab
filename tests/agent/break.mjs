@@ -1,0 +1,45 @@
+// Proves that the tests in this folder can fail: one part of the guard taken out at a time, in a copy, and the tests
+// have to turn red.   node tests/agent/break.mjs   Exit 0 only if every break is caught.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const BREAKS = [
+  ['the guard is off', 'agent/guard.js', 'const good = !topic && !quantity && !claim;', 'const good = true;'],
+  ['digits pass', 'agent/guard.js', '/\\p{N}/u, ', ''],
+  ['number words pass', 'agent/guard.js', '/\\b(?:zero|two|three|', '/(?!)(?:zero|two|three|'],
+  ['Chinese numerals pass', 'agent/guard.js', '/[〇零一二两三四五六七八九十百千万亿', '/[〇零百'],
+  ['an unknown id passes', 'agent/guard.js', '!ids.every((m) => m.known) || ', ''],
+  ['any count passes', 'agent/guard.js', '(_, n) => counts[unit].has(toNumber(n)));\n    keep', '() => true);\n    keep'],
+  ['visa and odds pass', 'agent/guard.js', "VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null", 'null'],
+  ['comparisons by the model pass', 'agent/claims.js', "return 'claim';", 'return null;'],
+  ['a figure beside the wrong place passes', 'agent/claims.js', "&& near.cc !== f.origin.cc) return 'mismatch'", "&& near.cc !== f.origin.cc) return null"],
+  ['the direction of the finding is turned around', 'agent/finding.js', 'sort((a, b) => b.value - a.value)', 'sort((a, b) => a.value - b.value)'],
+  ['overlapping ranges count as apart', 'agent/ledger.js', "a.range[0] > b.range[1] ? 'higher'", "a.value > b.value ? 'higher'"],
+  ['the model sees the values', 'agent/ledger.js', 'const row = { id: ids[i],', 'const row = { id: ids[i], value: f.value,'],
+  ['no minimum sample', 'agent/readings.js', 'else if (country.strata[stay].n < floor)', 'else if (false)'],
+  ['the wrong length of stay', 'agent/readings.js', 'figure(data, c.strata[stay], stay, outcome, {', "figure(data, c.strata.long, stay, outcome, {"],
+  ['no caution between starting countries', 'agent/conversation.js', '.size > 1 ? wording[lang].caution : null', '.size > 99 ? wording[lang].caution : null'],
+];
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-break-'));
+let missed = 0;
+try {
+  for (const name of ['agent', 'data', 'tests', 'atlas-shared.js']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
+  const run = () => spawnSync(process.execPath, ['--test', 'tests/agent/answers.test.mjs', 'tests/agent/guard.test.mjs'], { cwd: dir, encoding: 'utf8' });
+  if (run().status !== 0) { console.log('The tests fail before anything is broken.'); missed++; }
+  else for (const [label, file, from, to] of BREAKS) {
+    const at = path.join(dir, file), text = fs.readFileSync(at, 'utf8');
+    if (text.split(from).length !== 2) { console.log(`MISSING  ${label}: the text to break is not in ${file} exactly once`); missed++; continue; }
+    fs.writeFileSync(at, text.replace(from, () => to));
+    const result = run(), red = (result.stdout.match(/^ℹ fail (\d+)/m) || [])[1];
+    fs.writeFileSync(at, text);
+    if (result.status === 0) missed++;
+    console.log(`${result.status === 0 ? 'NOT CAUGHT' : 'caught    '} ${label}${red ? ` (${red} tests red)` : ''}`);
+  }
+} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+console.log(missed ? `${missed} not caught` : `all ${BREAKS.length} breaks caught`);
+process.exit(missed ? 1 : 0);

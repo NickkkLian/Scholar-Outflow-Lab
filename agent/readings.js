@@ -9,7 +9,9 @@ export const STAYS = ['long', 'long6', 'short', 'all'];
 const LISTED = 10;        // how many institutions or destinations one reading names; the page's list shows the rest
 const FIELDS_LISTED = 5;
 
-// The atlas's own order: by the cautious end of the published range. The other three outcomes have no published range.
+// Two orders, both the page's own: a comparison goes by the rate (as its chart does), a list out of many by the cautious
+// end of the range (as Path finder does), so that a small sample does not top it. Only "stayed" has a published range.
+const byRate = (a, b) => b.value - a.value;
 const cautious = (figure) => figure.range ? figure.range[0] : figure.value;
 const byCautious = (a, b) => cautious(b) - cautious(a);
 
@@ -48,8 +50,8 @@ export function createReadings({ load, origins }) {
     const href = link('country', { origin: from.cc === 'cn' ? '' : from.cc, dest: picked.map((c) => c.cc).join(), stratum: unlessDefault(stay) });
     const figures = (destinations.length ? picked : qualifying)
       .map((c) => figure(data, c.strata[stay], stay, outcome, { place: placeOf(c), link: link('compare', { dest: c.cc, stratum: unlessDefault(stay) }) }))
-      .sort(byCautious).slice(0, LISTED);
-    return { figures, counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length ? href : null };
+      .sort(destinations.length ? byRate : byCautious).slice(0, LISTED);
+    return { figures, order: destinations.length ? 'rate' : 'cautious', counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length ? href : null };
   }
 
   async function compareOrigins({ destination, origins: asked = [], stay = 'long', outcome = 'stay' }) {
@@ -69,8 +71,8 @@ export function createReadings({ load, origins }) {
     }
     if (tooSmall.length && !place) refusals.push({ reason: 'destination_not_in_data', asked: to ? { cc: to } : { text: destination } });
     else if (tooSmall.length) refusals.push({ reason: 'sample_too_small', place, origins: tooSmall, floor, stay: bounds });
-    figures.sort(byCautious);
-    return { figures, counts: [{ unit: 'origins', value: figures.length }], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null };
+    figures.sort(byRate);
+    return { figures, order: 'rate', counts: [{ unit: 'origins', value: figures.length }], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null };
   }
 
   const instPlace = (it) => ({ cc: it.cc, name: it.country, institution: it.name });
@@ -108,7 +110,7 @@ export function createReadings({ load, origins }) {
     if (!rows.length) return refuse('nothing_above_minimum', { origin: who, place: cc ? { cc, name: here[0].country } : null, field: label || null });
     const href = link('match', { origin: from.cc === 'cn' ? '' : from.cc, field: label, dest: cc, kind, stay: unlessDefault(stay) });
     const figures = rows.map(({ it, record }) => figure(data, record, stay, 'stay', { place: instPlace(it), field: label || undefined, link: href })).sort(byCautious);
-    return { figures: figures.slice(0, LISTED), counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href };
+    return { figures: figures.slice(0, LISTED), order: 'cautious', counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc };
   }
 
   async function aboutTheData({ origin = '' } = {}) {

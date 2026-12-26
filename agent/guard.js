@@ -4,10 +4,12 @@
 // remembered or taken from a text that told it to write one. The guard therefore does not try to judge whether a
 // number is right. It resolves the ids the ledger gave out, takes away the few expressions that are no claim about the
 // data (listed below, each checked against the data where that is possible), and if anything that reads as a quantity
-// is left in a sentence, the whole sentence is not shown. It errs on the side of leaving out.
+// is left in a sentence, the whole sentence is not shown. A sentence that compares, grades or explains the figures, or
+// puts one beside the wrong place, is not shown either (claims.js). It errs on the side of leaving out.
 //
 // The page calls it once, when the turn has ended; until then the reader sees only that the assistant is reading.
 import '../atlas-shared.js';
+import { heldBack } from './claims.js';
 const { countryIn } = globalThis.AtlasShared;
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
@@ -29,12 +31,12 @@ const PEOPLE_ZH = '人|位|名|研究者|学者|科研人员|作者|学生|博�
 // ---- What reads as a quantity. One hit in what is left of a sentence, and the sentence is not shown. ----
 const QUANTITY = [
   /\p{N}/u, /[%‰‱]/, /\bper[ -]?(?:cent|mille)(?:age points?)?\b|\bpercentage points?\b|\bpct\b|\bpp\b/i, /\bn\s*=/i,
-  /\b(?:zero|two|three|fou?r|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|fou?r|fif|six|seven|eigh|nine)teen|twent(?:y|ies)|thirt(?:y|ies)|fou?rt(?:y|ies)|fift(?:y|ies)|sixt(?:y|ies)|sevent(?:y|ies)|eight(?:y|ies)|ninet(?:y|ies)|hundreds?|thousands?|[mbtr]+illions?|dozens?)(?:th|fold)?\b/i,
+  /\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|fou?r|fif|six|seven|eigh|nine)teen|twent(?:y|ies)|thirt(?:y|ies)|fou?rt(?:y|ies)|fift(?:y|ies)|sixt(?:y|ies)|sevent(?:y|ies)|eight(?:y|ies)|ninet(?:y|ies)|hundreds?|thousands?|[mbtr]+illions?|dozens?)(?:th|fold)?\b/i,
   /\b(?:half|halves|halved|halving|thirds?|quarters?|second|fourth|fifths?|sixths?|sevenths?|eighths?|ninths?|tenths?|twentieth|hundredths?)\b/i,
   /\b(?:once|twice|thrice|doubl(?:e|es|ed|ing)|tripl(?:e|es|ed|ing)|quadrupl\w*|\w+fold)\b|\btimes\s+(?:as|more|less|higher|lower|larger|smaller|greater|the|that)\b/i,
   /\b(?:majority|minority|mostly|predominantly|overwhelming(?:ly)?|the bulk of|lion's share|handful|a couple of|vast)\b/i,
   new RegExp(`\\bmost(?:\\s+of\\b|\\s+(?:\\w+\\s+){0,2}(?:${PEOPLE})\\b|\\s+(?:stay|stayed|return|returned|remain|remained|left|leave)\\b)`, 'i'),
-  /\b(?:nearly|almost|virtually|practically|about|roughly)\s+(?:all|every|everyone|everybody|none|no one|nobody|no)\b|\b(?:everyone|everybody|nobody|no one|hardly any|scarcely any)\b/i,
+  /\b(?:nearly|almost|virtually|practically|about|roughly)\s+(?:all|every|everyone|everybody|none|no one|nobody|no)\b|\b(?:everyone|everybody|nobody|no one)\s+(?:\w+\s+){0,2}(?:stay|stays|stayed|return|returns|returned|remains?|remained|left|leaves?)\b|\b(?:hardly|scarcely) any\b/i,
   /\b(?:all|none)(?:\s+of\s+(?:them|these|those|the))?(?:\s+\w+){0,2}\s+(?:stay|stayed|return|returned|remain|remained|left|leave)\b/i,
   new RegExp(`\\b(?:(?:only|very)\\s+(?:a\\s+)?few|few\\s+(?:of|${PEOPLE}))\\b`, 'i'),
   new RegExp(`\\b(?:only|just|exactly|about|around|nearly|almost|over|under|than|least)\\s+one\\b|\\bone\\s+(?:in|out of|of every)\\b|\\b(?:one|a single)\\s+(?:${PEOPLE})\\b`, 'i'),
@@ -55,8 +57,10 @@ export function readsAsQuantity(sentence) {
 
 // ---- What the data says nothing about. The code answers these itself (say.js). ----
 const VISA = /\bvisas?\b|\bgreen ?cards?\b|\bpermanent residen(?:ce|cy|ts?)\b|\b(?:work|residen(?:ce|cy)) permits?\b|\bimmigra(?:tion|nts?)\b|\bcitizenship\b|\bnaturali[sz]ation\b|\bh-?1b\b|\basylum\b|签证|簽證|绿卡|綠卡|永居|永久居留|工签|居留权|移民|入籍|国籍/i;
-const ASKS_OWN_ODDS = /\b(?:my|our)\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\b(?:will|can|could|would|do|am) I\b[^.?!]{0,40}\b(?:stay|remain|settle|get|obtain|likely|chance)\b|\bhow likely (?:am|is it (?:that|for))\b|\bchances? (?:of|for|that) (?:me|my|I)\b|我(?:自己|个人)?的?(?:留下的?)?(?:机会|概率|几率|机率|可能性|胜算)|我(?:能不能|能否|会不会|有多大|有没有|可以|能)[^。？?!！]{0,12}(?:留|拿|待|获|机会|可能)/i;
+const ASKS_OWN_ODDS = /\b(?:my|our)\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\b(?:will|can|could|would|do|am) I\b[^.?!]{0,40}\b(?:stay|remain|settle|get|obtain|likely|chance)\b|\bhow likely (?:am|is it (?:that|for))\b|\bchances? (?:of|for|that) (?:me|my|I)\b|我(?:自己|个人)?的?(?:留下的?)?(?:机会|概率|几率|机率|可能性|胜算)|我[^。？?!！]{0,30}(?:概率|几率|机率|胜算|可能性有多|机会有多)|我(?:能不能|能否|会不会|有多大|有没有|可以|能)[^。？?!！]{0,12}(?:留|拿|待|获|机会|可能)/i;
 const TELLS_OWN_ODDS = /\byour\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\byou(?:'ll| will| would| are likely to| have an? \w+ (?:chance|probability))\b[^.?!]{0,30}\b(?:stay|remain|settle|return)\b|\byou have an? (?:\w+ ){0,2}(?:chance|probability|likelihood)\b|你(?:的|有)?[^。？?!！]{0,8}(?:机会|概率|几率|可能性)|你(?:会|将|很可能)[^。？?!！]{0,8}(?:留下|留在|回国)/i;
+// "This is not visa data" is true and the code says it better; it does not call for a second notice.
+const DISCLAIMS = /\b(?:not|no|nor|never|nothing|neither|cannot)\b|n't\b|[不没無无非]/i;
 export const topicsOf = (question) => [VISA.test(question) && 'visa', ASKS_OWN_ODDS.test(question) && 'personal'].filter(Boolean);
 
 // ---- What may stay: expressions with a number in them that are no claim about the data. ----
@@ -92,17 +96,19 @@ function trueCounts(ledger, atlas) {
 
 // atlas: {origins: how many starting countries there are, years: the numbers in its lengths of time}
 // Returns the blocks to show, the text to keep in the conversation, the ids shown (cited) and the ids that stood only
-// in a sentence left out (lost), how many sentences were left out, and the topics the code has to answer itself.
+// in a sentence left out (lost), how many sentences were left out for a quantity (withheld) and for what they say about
+// the figures (claims), and the topics the code has to answer itself.
 export function guard(raw, { ledger, question = '', atlas }) {
   const cited = [], lost = [], topics = new Set(), given = String(raw ?? '').slice(0, 12000).trim();
   // The organiser's conformance check ends with this exact text. Nothing else of that shape can carry a figure.
-  if (/^Stage 1 check finished\. Stage1-[a-z0-9]{6}-done$/.test(given)) return { blocks: [{ kind: 'p', parts: [{ text: given }] }], kept: given, cited, lost, withheld: 0, topics };
+  if (/^Stage 1 check finished\. Stage1-[a-z0-9]{6}-done$/.test(given)) return { blocks: [{ kind: 'p', parts: [{ text: given }] }], kept: given, cited, lost, withheld: 0, claims: 0, topics };
   const marks = [], hold = (piece) => String.fromCharCode(0xE000 + marks.push(piece) - 1);
   const mark = (c) => c >= '\uE000' && c <= '\uF8FF' ? marks[c.charCodeAt(0) - 0xE000] : null;
   const restore = (s, id = (m) => `[[${m.id}]]`) => s.replace(/[\uE000-\uF8FF]/g, (c) => { const m = mark(c); return m.id ? id(m) : restore(m.text, id); });
   const idsIn = (s) => [...s].flatMap((c) => { const m = mark(c); return !m ? [] : m.id ? [m] : idsIn(m.text); });
 
-  let text = given.normalize('NFKC').replace(/[\p{Cf}\p{Co}\p{Cn}\p{Me}]/gu, '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ')
+  // Full-width digits, signs and brackets become plain ones; Chinese punctuation stays as it is.
+  let text = given.split(/([！，：；？])/).map((s, i) => i % 2 ? s : s.normalize('NFKC')).join('').replace(/[\p{Cf}\p{Co}\p{Cn}\p{Me}]/gu, '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ')
     .replace(/<[^<>\n]{0,200}>/g, '').replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1').replace(/\b(?:https?:\/\/|www\.)\S+/gi, '')
     .replace(/^[ |:]*-{2,}[ |:-]*$/gm, '').replace(/[*`~#>]+/g, (m) => m.includes('>') && !m.includes('#') && m.length === 1 ? m : '').replace(/ ?\| ?/g, ' ');
 
@@ -112,10 +118,10 @@ export function guard(raw, { ledger, question = '', atlas }) {
 
   // 2. Expressions that may stay.
   const claimsOne = ONE_AS_CLAIM.test(text);
-  const keep = (re, ok = () => true) => { text = text.replace(re, (...m) => ok(...m) ? hold({ text: m[0] }) : m[0]); };
+  const keep = (re, ok = () => true, plain = false) => { text = text.replace(re, (...m) => ok(...m) ? hold({ text: m[0], plain }) : m[0]); };
   const names = new Set();
   for (const e of ledger.entries.values()) for (const name of [e.place?.institution, e.institution, e.place && countryIn('en', e.place.cc, e.place.name), e.origin && countryIn('en', e.origin.cc, e.origin.name)]) if (name) names.add(name);
-  for (const name of [...names].sort((a, b) => b.length - a.length)) keep(new RegExp(`(?<![\\p{L}\\p{N}])${name.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'));
+  for (const name of [...names].sort((a, b) => b.length - a.length)) keep(new RegExp(`(?<![\\p{L}\\p{N}])${name.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), () => true, true);
   keep(/^ *\d{1,2}[.)、] +(?=[^\d\s])/gm);
   keep(/(?<![\d.,])(?:19|20)\d{2}(?![\d%])/g, (m, at, all) => (YEAR_BEFORE.test(all.slice(Math.max(0, at - 14), at)) && YEAR_AFTER.test(all.slice(at + 4))) || /^\s*年(?!\s*以)/.test(all.slice(at + 4)));
   // Lengths of time: the page's own (from the data files), and those the visitor wrote.
@@ -132,11 +138,13 @@ export function guard(raw, { ledger, question = '', atlas }) {
     keep(new RegExp(`(?<![\\d.,])(${NUM_ZH})\\s*(?:个|所|种|家|组)?\\s*(?:${noun})`, 'g'), (_, n) => counts[unit].has(toNumber(n)));
   }
   keep(new RegExp(`\\b(?:the|these|those|all|between|other)\\s+(${NUM})\\b(?![\\s-]*(?:third|quarter|fift|tent|hundred|thousand|million|per ?cent|%|in\\b|out\\b|times|fold|point|\\d|${PEOPLE}))`, 'gi'), (_, n) => toNumber(n) > 1 && Object.values(counts).some((set) => set.has(toNumber(n))));
-  if (!claimsOne) for (const re of IDIOMS) keep(re);
+  if (!claimsOne) for (const re of IDIOMS) keep(re, undefined, true);
 
   // 3. Sentence by sentence. A line is a paragraph or a list item.
   const blocks = [], keptLines = [];
-  let withheld = 0;
+  let withheld = 0, claims = 0;
+  // For claims.js: names and idioms as they are, figures as one sign, lengths of stay gone ("4 or more" compares nothing).
+  const bare = (s) => s.replace(/[\uE000-\uF8FF]/g, (c) => { const m = mark(c); return m.id ? '\uFFFC' : m.plain ? bare(m.text) : ' '; });
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     const numbered = mark(line.trim()[0]), item = /^\s*[-•–+]\s+/.exec(line)?.[0] ?? (numbered?.text && /^ *\d{1,2}[.)、] +$/.test(numbered.text) ? line.slice(0, line.indexOf(line.trim()[0]) + 1) : null);
@@ -144,8 +152,10 @@ export function guard(raw, { ledger, question = '', atlas }) {
     const kept = body.split(/(?<=[。！？；!?])|(?<=(?<!\b(?:\p{Lu}|St|vs|e\.g|i\.e|approx|etc|No|Dr|cf))\.)(?=\s)/u).filter((sentence) => {
       const words = restore(sentence, () => ' '), ids = idsIn(sentence);
       const topic = VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null;
-      const good = !topic && ids.every((m) => m.known) && !readsAsQuantity(sentence);
-      if (topic) topics.add(topic); else if (!good) withheld++;
+      const quantity = !ids.every((m) => m.known) || readsAsQuantity(sentence);
+      const claim = !topic && !quantity && heldBack(bare(sentence), ids.map((m) => ledger.entries.get(m.id)));
+      const good = !topic && !quantity && !claim;
+      if (topic) { if (!DISCLAIMS.test(words)) topics.add(topic); } else if (quantity) withheld++; else if (claim) claims++;
       (good ? cited : lost).push(...ids.filter((m) => m.known).map((m) => m.id));
       return good;
     }).join('').trim();
@@ -154,5 +164,5 @@ export function guard(raw, { ledger, question = '', atlas }) {
     keptLines.push((item === null ? '' : '- ') + whole);
     blocks.push({ kind: item === null ? 'p' : 'li', parts: whole.split(/(\[\[[a-z]\d+\]\])/).filter(Boolean).map((part) => { const id = /^\[\[([a-z]\d+)\]\]$/.exec(part); return id ? { id: id[1] } : { text: part }; }) });
   }
-  return { blocks, kept: keptLines.join('\n'), cited: [...new Set(cited)], lost: [...new Set(lost)].filter((id) => !cited.includes(id)), withheld, topics };
+  return { blocks, kept: keptLines.join('\n'), cited: [...new Set(cited)], lost: [...new Set(lost)].filter((id) => !cited.includes(id)), withheld, claims, topics };
 }

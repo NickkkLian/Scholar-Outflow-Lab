@@ -41,11 +41,11 @@ export const refusalText = (lang, refusal) => REFUSALS[lang][refusal.reason](ref
 
 export const SAY = {
   en: {
-    notInData: 'Not in this data:', withheld: 'A figure or quantity that did not come from the atlas was left out of this answer.', noReading: 'This answer used no figure from the atlas.',
-    figuresRead: 'Figures the assistant read in the atlas:', partnerSays: (name) => `${name} answered. These are its own words, not figures of this atlas:`, partnerEmpty: (name) => `${name} gave no answer.`,
+    notInData: 'Not in this data:', withheld: 'A number was removed. The model wrote it itself, so it has no sample size and no range.', claims: 'A sentence of the model about how the figures compare was removed. The comparison above is worked out from their ranges.', noReading: 'This answer used no figure from the atlas.',
+    partnerSays: (name) => `${name} answered. These are its own words, not figures of this atlas:`, partnerEmpty: (name) => `${name} gave no answer.`,
   },
   zh: {
-    notInData: '不在这份数据里：', withheld: '这个回答里有不是来自本图集的数字或数量说法，已经去掉。', noReading: '这个回答没有用到本图集的数字。',
-    figuresRead: '助手在图集里读到的数字：', partnerSays: (name) => `${name} 的回答。以下是对方的原话，不是本图集的数字：`, partnerEmpty: (name) => `${name} 没有给出回答。`,
+    notInData: '不在这份数据里：', withheld: '移除了一个数字：它是模型自己写的，没有样本量，也没有估计范围。', claims: '移除了模型对数字高低的一句说法。上面的比较是按估计范围算出来的。', noReading: '这个回答没有用到本图集的数字。',
+    partnerSays: (name) => `${name} 的回答。以下是对方的原话，不是本图集的数字：`, partnerEmpty: (name) => `${name} 没有给出回答。`,
   },
 };
