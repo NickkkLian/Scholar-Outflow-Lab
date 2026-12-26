@@ -13,9 +13,10 @@ export const USED_UP = 'allowance-used-up'; // the model name on an answer that 
 const nano = (tokens, dollarsPerMillion) => Math.ceil(tokens * dollarsPerMillion * NANO / 1e6);
 export const worstCase = (bytes) => nano(bytes + OVERHEAD, PRICE.input) + nano(MAX_TOKENS, PRICE.output);
 export function costOf(usage) {
-  const input = usage?.input_tokens, output = usage?.output_tokens;
-  if (!Number.isInteger(input) || !Number.isInteger(output)) return null;
-  const all = input + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0), price = all > LONG.above ? LONG : PRICE;
+  // A report of nothing or less is no report: the worst case stays spent.
+  const input = usage?.input_tokens, output = usage?.output_tokens, cached = [usage?.cache_creation_input_tokens || 0, usage?.cache_read_input_tokens || 0];
+  if (![input, output].every((n) => Number.isInteger(n) && n > 0) || !cached.every((n) => Number.isInteger(n) && n >= 0)) return null;
+  const all = input + cached[0] + cached[1], price = all > LONG.above ? LONG : PRICE;
   return nano(all, price.input) + nano(output, price.output);
 }
 

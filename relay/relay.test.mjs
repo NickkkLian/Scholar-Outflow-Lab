@@ -37,7 +37,7 @@ test('2. no call can cost more than was taken for it', async () => {
   }
   assert.equal(r.sent.length, 4);
 });
-for (const [name, answer] of [['fails', new Error('down')], ['answers with an error', new Response('{"error":"secret detail"}', { status: 529 })], ['does not say what it cost', reply([{ type: 'text', text: 'Hi.' }], 'end_turn', undefined)]]) test(`3. when the service ${name}, the worst case stays spent`, async () => {
+for (const [name, answer] of [['fails', new Error('down')], ['answers with an error', new Response('{"error":"secret detail"}', { status: 529 })], ['does not say what it cost', reply([{ type: 'text', text: 'Hi.' }], 'end_turn', undefined)], ...[{ input_tokens: 0, output_tokens: 0 }, { input_tokens: 900, output_tokens: -900 }, { input_tokens: 900, output_tokens: 1, cache_read_input_tokens: -800 }].map((usage) => [`reports a use of ${Object.values(usage)}`, reply([{ type: 'text', text: 'Hi.' }], 'end_turn', usage)])]) test(`3. when the service ${name}, the worst case stays spent`, async () => {
   const r = setup({}, name === 'does not say what it cost' ? { ...answer, usage: undefined } : answer), response = await r.go(ask(chat())), text = await response.text();
   assert.equal(r.storage.kept.get('spent'), worstCase(new TextEncoder().encode(r.sent[0].init.body).length));
   assert.doesNotMatch(text, /secret|test-key/);

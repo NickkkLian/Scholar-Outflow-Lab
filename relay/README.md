@@ -7,7 +7,8 @@ What it holds to, each with a test in `relay.test.mjs` (`node --test relay/relay
 
 - All calls together cost at most 10 US dollars, for good. The most a call can cost is taken from the sum before the call,
   and replaced by the real cost after it. When the sum is reached, the answer is a sentence that asks for an own key.
-- One visitor has 60 calls an hour; a question takes two to four.
+- One visitor has 60 calls an hour; a question takes two to four. This count is only in memory: when the relay restarts,
+  the hour starts again. The sum above does not.
 - It serves the sites in `ORIGINS`, one model, and answers of limited length. The page cannot change that.
 - No question, answer or address is stored or logged. The only thing in storage is the sum.
 
