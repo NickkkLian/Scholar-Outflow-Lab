@@ -104,7 +104,7 @@ The atlas itself, its data and its six views are older. New since then:
 | Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa, de618a5, d565431 |
 | Dec 26 | Ranges for returned, both countries and moved on, worked out by the page | cd297a4 |
 | Dec 26 | A count of places and a place in the ranking name their starting country and length of stay; the date of a data file names its country | e06aef8, a7019d0 |
-| Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee |
+| Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee, 3b0bb81 |
 
 The files in `data/` did not change.
 
