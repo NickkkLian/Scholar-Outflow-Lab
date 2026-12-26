@@ -98,7 +98,7 @@ The atlas itself, its data and its six views are older. New since then:
 | Dec 26 | The same reads for agents of other sites | 7192f6d |
 | Dec 26 | The relay, code and tests | 6a69509, 707c9d9 |
 | Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf, 9a0562c |
-| Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa |
+| Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa, de618a5, d565431 |
 
 The files in `data/` did not change.
 
