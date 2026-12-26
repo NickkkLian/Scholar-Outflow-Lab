@@ -41,6 +41,7 @@ const BREAKS = [
   ['a count of a list without its country', 'agent/readings.js', '...(cc ? { place: { cc, name: here[0].country } } : {}), ...(label', '...(label'],
   ['a date without whose file it is', 'agent/say.js', "The data file for researchers from ${names('en', [p.origin])} was made on", 'The data files were made on'],
   ['a place in the ranking with the length of stay asked for', 'agent/readings.js', 'data.meta.default_stratum, unit', 'stay, unit'],
+  ['the minimum for a listed institution without its length of stay', 'agent/say.js', "人在那里工作 ${stayIn('zh', r.stay)}的机构才会列出。`,\n    institution_unclear", '人的机构才会列出。`,\n    institution_unclear'],
   ['the exact spelling of a name does not win', 'agent/places.js', '|| spelled.length) return spelled', ') return spelled'],
   // the reads and the view
   ['no minimum sample', 'agent/readings.js', 'named.push(cc) && country.strata[stay].n < floor)', 'named.push(cc) && false)'],

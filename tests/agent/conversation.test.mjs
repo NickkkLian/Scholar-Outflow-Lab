@@ -118,6 +118,14 @@ test('an empty list says for which length of stay', async () => {
   assert.match((await turn('x', [empty], '')).text, /No institution in Germany .* Iran.* Chemistry.* 2–3 years/);
   assert.match((await turn('伊朗', [empty], '')).text, /德国.*伊朗.*化学.*2–3 年/);
 });
+test('why an institution is not listed: the minimum is counted on 4 or more years, and says so', async () => {
+  const missing = [['look_up_institution', { origin: 'India', name: 'University of Nowhere', stay: 'short' }], ['rank_institutions', { origin: 'Iran', country: 'Germany', kind: 'inst', stay: 'short' }]];
+  for (const read of missing) {
+    assert.match((await turn('x', [read], '')).text, /at least 25 of them who worked there for 4 or more years/);
+    assert.match((await turn('机构', [read], '')).text, /至少有 25 人在那里工作 4 年以上/);
+  }
+  for (const { cc } of await source.origins()) assert.ok((await source.load(cc)).institutions.every((it) => it.strata.long.n >= 25), cc);
+});
 
 // ---- always there ----
 const NOTHING_READ = ['', 'You will get a visa.', 'f1 p3 s2', '[[f1]]', '74%', '你可以留下。'];

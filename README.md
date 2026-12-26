@@ -53,7 +53,7 @@ line that the conformance check of agentic-web asks a site's model to repeat: a 
 
 | Kept by code | Not promised |
 |---|---|
-| Every sentence and every figure of an answer is the site's own, whatever the model returns. Other words stand only in the visitor's own question and in the marked box with another site's answer | That the model understood the question. The answer names the starting country, the place and the length of stay it is about |
+| Every sentence and every figure of an answer is the site's own, whatever the model returns. Other words stand only in the visitor's own question and in the marked box with another site's answer | That the model understood the question. For every rate, count of places and rank, the answer names the starting country, the place and the length of stay |
 | A share is called larger only when the two estimated ranges do not overlap | That another site's answer is right |
 | Every answer says "Nothing here is about visas or one person's chances." | |
 

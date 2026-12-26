@@ -51,6 +51,8 @@ export function createReadings({ load, origins }) {
   // A figure about the data goes with whose it is: the starting country and the length of stay it was counted for. Its
   // sentence (say.js) needs no headline to be true.
   const passage = (data, stay, unit, value, extra) => ({ unit, value, origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra });
+  // An institution is in a file only with the minimum sample in the default length of stay.
+  const listing = (data) => ({ origin: originIn(data), floor: data.meta.min_n_inst, stay: { key: data.meta.default_stratum, ...data.meta.strata[data.meta.default_stratum] } });
   const refuse = (reason, extra = {}) => ({ figures: [], refusals: [{ reason, ...extra }], link: null });
   const originOf = async (text) => {
     const cc = countryCode(text);
@@ -106,7 +108,7 @@ export function createReadings({ load, origins }) {
     if (!from.covered) return notCovered(origin, from.cc);
     const data = await load(from.cc), floor = data.meta.min_n_inst, who = originIn(data);
     const found = institutionsNamed(data.institutions, name);
-    if (!found.length) return refuse('institution_not_listed', { asked: { text: name }, origin: who, floor });
+    if (!found.length) return refuse('institution_not_listed', { asked: { text: name }, ...listing(data) });
     if (found.length > 1) return refuse('institution_unclear', { asked: { text: name }, options: found.slice(0, LISTED).map((it) => it.name) });
     const it = found[0], record = it.strata[stay], href = link('inst', { origin: from.cc === 'cn' ? '' : from.cc, stratum: unlessDefault(stay), q: it.name });
     if (!record || record.n < floor) return { ...refuse('sample_too_small', { place: instPlace(it), origins: [{ ...who, n: record?.n }], floor, stay: { key: stay, ...data.meta.strata[stay] } }), link: href, view: { kind: 'at', of: [it.name] } };
@@ -127,7 +129,7 @@ export function createReadings({ load, origins }) {
     const cc = country && countryCode(country), label = field && fieldLabel(field);
     if (field && !label) return refuse('field_unknown', { asked: { text: field }, origin: who });
     const here = data.institutions.filter((it) => (!country || it.cc === cc) && (!kind || (it.kind || 'edu') === kind));
-    if (country && !here.length) return refuse('no_institution_in_country', { asked: cc ? { cc } : { text: country }, origin: who, floor, kind });
+    if (country && !here.length) return refuse('no_institution_in_country', { asked: cc ? { cc } : { text: country }, kind, ...listing(data) });
     // With a field, that field's own record in the same length of stay; the files carry a field only above its own minimum.
     const rows = here.map((it) => ({ it, record: label ? (it.fields?.[stay] || []).find((f) => f.field === label) : it.strata[stay] }))
       .filter(({ record }) => record && (label || record.n >= floor));
