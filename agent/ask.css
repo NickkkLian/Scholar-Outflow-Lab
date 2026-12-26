@@ -50,15 +50,14 @@
 .atlas-title .qa-asked { flex: 1 1 calc(200 * var(--u)); min-width: 0; margin: 0; font: 400 calc(14 * var(--u))/1.45 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atlas-title .qa-answer { margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); font: 400 calc(15 * var(--u))/1.7 var(--body); color: var(--text); animation: qa-in var(--dur-base) var(--ease-out); }
 .atlas-title .qa-body .is-stale, .atlas-title .qa-finding.is-stale { color: var(--muted); }
-.qa-body ul { padding-left: calc(20 * var(--u)); }
 .qa-body p + p { margin-top: calc(6 * var(--u)); }
 .qa-notes { display: grid; gap: calc(12 * var(--u)); margin: calc(8 * var(--u)) 0 0; max-width: calc(640 * var(--u)); }
 .qa-notes:empty { display: none; }
 .atlas-title .qa-note { margin: 0; font: 400 calc(13 * var(--u))/1.5 var(--body); color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)); }
-.qa-chips { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); }
-.qa-chips .qa-plain { min-height: calc(28 * var(--u)); padding: calc(2 * var(--u)) calc(10 * var(--u)); font-size: calc(12 * var(--u)); }
+.qa-chips { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); }
 
-/* ---------- a figure: part of the sentence. Value in bold over a thin range mark, then range and sample in quiet text that wraps like words ---------- */
+/* ---------- the figures, a line each. Name, value in bold over a thin range mark, then range and sample in quiet text that wraps like words ---------- */
+.atlas-title ul.qa-answer { list-style: none; padding: 0; }
 .fig b { font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
 .fig small { font-size: calc(13 * var(--u)); color: var(--muted); font-variant-numeric: tabular-nums lining-nums; }
 .fig-v { position: relative; display: inline-block; margin: 0; padding: 0 calc(3 * var(--u)); border: 0; border-radius: calc(4 * var(--u)); background: transparent; color: var(--text); font: inherit; line-height: 1.25; height: auto; min-height: 0; vertical-align: baseline; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -69,10 +68,8 @@
 .fig-v[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 .fig-v.is-hot:not([aria-pressed=true]) { background: var(--selection); }
 .fig-v.is-unlinked { cursor: default; }
-/* a sentence of the model that is not shown */
-.fig-held { display: inline-block; padding: 0 calc(8 * var(--u)); border: calc(1 * var(--u)) dashed var(--border-strong); border-radius: calc(4 * var(--u)); background: repeating-linear-gradient(135deg, var(--surface) 0 calc(5 * var(--u)), var(--soft) calc(5 * var(--u)) calc(10 * var(--u))); color: var(--text); font-size: calc(13 * var(--u)); line-height: 1.5; white-space: nowrap; }
 
-/* the finding, written by code, comes first; the model's words follow */
+/* the finding comes first */
 .atlas-title .qa-finding { pointer-events: auto; margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); font: 700 calc(19 * var(--u))/1.35 var(--body); color: var(--text); letter-spacing: 0; }
 .atlas-title .qa-finding:not([hidden]) ~ .qa-body .qa-answer:first-child { margin-top: calc(6 * var(--u)); }
 

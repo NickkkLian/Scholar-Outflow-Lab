@@ -22,6 +22,18 @@ test('a figure leaves this site only with what it stands for', async () => {
   assert.match(out.figures[0].link, /#compare\?dest=ca$/);
   assert.equal(out.not_in_this_data.length, 1);
 });
+test('how a figure stands to the first one: higher, lower, or not settled', async () => {
+  const said = async (destinations, more) => (await bridge.quoted('compare_destinations', { origin: 'Iran', destinations, ...more })).figures.map((f) => f.compared_with_first);
+  assert.deepEqual(await said(['Canada', 'Germany']), [undefined, 'lower, the ranges do not overlap']);
+  assert.deepEqual(await said(['Canada', 'Australia']), [undefined, 'the ranges overlap, the order is not settled']);
+  assert.deepEqual(await said(['Canada', 'Germany'], { outcome: 'ret' }), [undefined, 'no range is published, the order is not settled']);
+  // A list that goes by the low end of the ranges can have a higher one further down; the words follow the ranges.
+  const { figures } = await bridge.quoted('compare_origins', { destination: 'US' });
+  for (const { quote, compared_with_first: words } of figures.slice(1)) {
+    const [low, high] = quote.match(/range ([\d.]+)%–([\d.]+)%/).slice(1).map(Number), [from, until] = figures[0].quote.match(/range ([\d.]+)%–([\d.]+)%/).slice(1).map(Number);
+    if (high < from) assert.match(words, /^lower/); else if (low > until) assert.match(words, /^higher/); else assert.match(words, /overlap, the order/);
+  }
+});
 test('starting countries leave with the caution, and all answers fit the 64 KB limit', async () => {
   const out = await bridge.quoted('compare_origins', { destination: 'US' });
   assert.match(out.caution, /sample frames differ/);

@@ -36,7 +36,7 @@ for (const [action, args] of READS) test(`the address of ${action} ${JSON.string
 });
 
 test('single reads of one comparison become the comparison', async () => {
-  const one = async (action, args, id) => { const reading = await readings[action](args); return { action, reading, ids: reading.figures.map((_, i) => `${id}${i}`), countIds: [] }; };
+  const one = async (action, args, id) => { const reading = await readings[action](args); return { action, reading, ids: reading.figures.map((_, i) => `${id}${i}`), stepIds: [] }; };
   const [both, ...rest] = readings.together([await one('compare_destinations', { origin: 'ir', destinations: ['de'] }, 'a'), await one('compare_destinations', { origin: 'ir', destinations: ['ca'] }, 'b')]);
   assert.equal(rest.length, 0);
   assert.deepEqual(rates(both.reading), rates(await readings.compare_destinations({ origin: 'ir', destinations: ['ca', 'de'] })));

@@ -1,27 +1,24 @@
 // Asking the atlas: the question box under the headline, and an answer drawn as the page's opening view.
 //
-// It shows what assistant.js returns and decides nothing about figures. Every text goes in as text, never as HTML.
+// It shows what conversation.js returns and writes nothing about figures itself. Every text goes in as text, never as HTML.
 // What the map shows is one part of the address (readings.js, showOf), so a link, Back and Forward bring a view back
 // without a model. If anything here fails to start, nothing is mounted and the page is as it is without an assistant.
 import { Assistant } from './assistant.js';
 import { csvOf } from './download.js';
-import { finding, title } from './finding.js';
+import { title } from './finding.js';
 import { onMap } from './geo.js';
-import { placeName } from './ledger.js';
 import { thinOf } from './readings.js';
-import { SAY, refusalText } from './say.js';
+import { placeName, stepLabel } from './say.js';
 import { conversation } from './site-actions.js';
+import { EXAMPLES } from './steps.js';
 import { deleteByokProfile, getSelectedByokProfile, saveTabByokSetup, upsertByokProfile } from '../runtime/byok.js';
 
 const { Atlas, AtlasShared: { countryIn, percent } } = globalThis;
 const WORDS = {
   en: {
     label: 'Ask the atlas. It answers on the map, and every figure carries its sample size and range.', ask: 'Ask about a country or a university', askShort: 'Ask about a country', next: 'Ask a follow-up', send: 'Ask', stop: 'Stop',
-    examples: ['From Iran: Canada or Germany?', 'Iran: which Canadian universities?', 'Iran to Portugal, 2–3 years?'],
     first: 'US stay rates by origin', earlier: (n) => `Earlier (${n})`, reading: 'Reading the atlas', writing: 'Writing the answer', asking: (name) => `Asking ${name}`,
-    tail: (f) => `(${[...f.unsaid, f.range, `${f.n} ${f.n === '1' ? 'person' : 'people'}`].join(', ')})`, noRange: 'no range published',
-    figure: (f, name) => `${f.value}, ${f.entry.range ? `estimated range ${f.range}, ` : ''}${f.n} people. ${name}: show on the map`,
-    moved: 'The map has moved on from this answer.', restore: 'Show the answer’s view', also: 'Also read:', openIn: (tab) => `Open in ${tab}`,
+    moved: 'The map has moved on from this answer.', restore: 'Show the answer’s view', onMap: 'show on the map', openIn: (tab) => `Open in ${tab}`,
     cohort: (o) => `Published in ${o}, then worked abroad. Stayed: affiliated in the destination, not in ${o}.`, cohortAll: 'Published at home, then worked abroad. Stayed: affiliated in the destination, not at home.',
     captionTo: 'Lines locate destinations and carry no volume scale. Affiliation is a proxy for research location.', place: 'Place',
     people: (n) => `${n} ${n === '1' ? 'person' : 'people'}`, noRate: 'No rate', sample: (n) => `Sample: ${n}`, thin: (floor) => `Too few people: a rate needs ${floor}`,
@@ -35,11 +32,8 @@ const WORDS = {
   },
   zh: {
     label: '向地图提问。答案画在地图上，每个数字都带着样本量和估计范围。', ask: '问一个国家或一所大学', askShort: '问一个国家或一所大学', next: '接着问', send: '提问', stop: '停止',
-    examples: ['从伊朗出发：加拿大还是德国？', '伊朗学者：加拿大哪些大学？', '伊朗到葡萄牙，待 2–3 年？'],
     first: '按来源看美国留任率', earlier: (n) => `之前的 ${n} 个`, reading: '正在读图集', writing: '正在写回答', asking: (name) => `正在问 ${name}`,
-    tail: (f) => `（${[...f.unsaid, f.range, `${f.n} 人`].join('，')}）`, noRange: '没有公布估计范围',
-    figure: (f, name) => `${f.value}，${f.entry.range ? `估计范围 ${f.range}，` : ''}${f.n} 人。${name}：在地图上显示`,
-    moved: '地图已经离开这条回答的视图。', restore: '回到回答的视图', also: '还读了：', openIn: (tab) => `在「${tab}」中打开`,
+    moved: '地图已经离开这条回答的视图。', restore: '回到回答的视图', onMap: '在地图上显示', openIn: (tab) => `在「${tab}」中打开`,
     cohort: (o) => `曾在${o}发表，后来在海外工作。留下：最后任职地在目的地，不在${o}。`, cohortAll: '曾在来源国发表，后来在海外工作。留下：最后任职地在目的地，不在来源国。',
     captionTo: '线条只标示目的地，不代表人数。学术署名是科研所在地的代理指标。', place: '地点',
     people: (n) => `${n} 人`, noRate: '不给比例', sample: (n) => `样本：${n} 人`, thin: (floor) => `人数太少：至少需要 ${floor} 人`,
@@ -102,13 +96,11 @@ const tie = (text) => String(text).split(NAMES_ZH).map((part, i) => i % 2 ? make
 
 // ---------- one figure in a sentence, one pill on the map, one row: the same object ----------
 const amount = (n) => n.toLocaleString('en-US');
-function figure(f, linked) {
-  if (f.entry.type !== 'rate') return make('span', { class: 'fig', title: f.label }, make('b', {}, f.value), ' ', make('small', {}, Atlas.lang() === 'zh' || /^（/.test(f.label) ? f.label : `(${f.label})`));
-  const [low, high] = f.entry.range || [f.entry.value, f.entry.value], zh = /\p{Script=Han}/u.test(f.label), words = WORDS[zh ? 'zh' : 'en'];
-  const facts = { ...f, n: amount(f.entry.n), range: f.entry.range ? `${percent(low).replace('%', '')}\u2060–\u2060${percent(high)}` : words.noRange };
-  const value = make('button', { class: linked ? 'fig-v' : 'fig-v is-unlinked', type: 'button', 'data-fig': f.id, 'aria-pressed': 'false', 'aria-label': words.figure(facts, placeName(zh ? 'zh' : 'en', f.entry.place)) }, make('b', {}, f.value), make('i', { 'aria-hidden': 'true' }));
-  value.style.cssText = `--v:${f.entry.value * 100}%;--low:${low * 100}%;--high:${high * 100}%`;
-  return make('span', { class: 'fig', title: f.label }, value, zh ? '' : ' ', make('small', {}, words.tail(facts)));
+function figure({ id, entry, name, value, said, tail, whole }, zh) {
+  const [low, high] = entry.range || [entry.value, entry.value], linked = !!box.querySelector(`.qa-row[data-fig="${id}"]`);
+  const button = make('button', { class: linked ? 'fig-v' : 'fig-v is-unlinked', type: 'button', 'data-fig': id, 'aria-pressed': 'false', 'aria-label': `${whole}${linked ? `. ${w('onMap')}` : ''}` }, make('b', {}, value), make('i', { 'aria-hidden': 'true' }));
+  button.style.cssText = `--v:${entry.value * 100}%;--low:${low * 100}%;--high:${high * 100}%`;
+  return make('li', { class: 'fig', title: whole }, ...tie(name), zh ? '：' : ': ', button, ' ', ...tie(said), zh ? '' : ' ', make('small', {}, tail));
 }
 
 // The rows, arcs and pills of a reading. waiting: names only, no figure anywhere until the answer is ready.
@@ -176,43 +168,28 @@ const linked = (text) => text.split(/(https:\/\/[^\s<>"')\]，。）]+)/).map((p
 const note = (...children) => make('p', { class: 'qa-note' }, ...children);
 const plain = (text, onclick, props = {}) => make('button', { class: 'qa-plain', type: 'button', onclick, ...props }, text);
 
-function writeAnswer(answer, live) {
-  const say = SAY[answer.lang], [main, ...others] = answer.findings, led = !!main?.view, inView = new Set(main?.items.map((i) => i.figure?.id));
-  const paragraphs = []; let list = null;
-  for (const { kind, parts } of answer.blocks) {
-    const words = parts.map((p, i) => p.held ? [i ? ' ' : '', make('span', { class: 'fig fig-held' }, say.removed), ' '] : p.figure ? figure(p.figure, live && inView.has(p.figure.id)) : tie(p.text)).flat();
-    if (kind === 'li') { if (!list) paragraphs.push(list = make('ul', { class: 'qa-answer' })); list.append(make('li', {}, ...words)); } else { list = null; paragraphs.push(make('p', { class: 'qa-answer' }, ...words)); }
-  }
-  // Who was counted comes first, from code, so that no figure stands without its starting country and length of stay.
-  if (main?.who) { if (paragraphs[0]?.localName === 'p') paragraphs[0].prepend(...tie(main.who), answer.lang === 'zh' ? '' : ' '); else paragraphs.unshift(make('p', { class: 'qa-answer' }, ...tie(main.who))); }
-  const refused = answer.refusals.map((text) => make('p', { class: 'qa-answer' }, ...tie(main ? `${say.notInData}${answer.lang === 'zh' ? '' : ' '}${text}` : text)));
-  body.replaceChildren(...(led ? [...paragraphs, ...refused] : [...refused, ...paragraphs]));
-  body.lang = line.lang = answer.lang === 'zh' ? 'zh-CN' : 'en';
-  line.replaceChildren(...tie(main?.line || '')); line.hidden = !main?.line;
-
-  if (answer.covered.length) notes.append(make('div', { class: 'qa-chips' }, answer.covered.map((o) => plain(countryIn(answer.lang, o.cc, o.name), () => open({ kind: 'dest', show: 'dest', origin: o.cc, stay: 'long' })))));
-  if (main && !led) notes.append(...main.items.map((i) => note(i.name)));
-  if (!answer.view) notes.append(note(w('rest')));
-  for (const text of [answer.caution, ...answer.notes].filter(Boolean)) notes.append(note(text));
-  for (const f of others.filter((o) => o.view)) notes.append(note(w('also'), ' ', plain(f.title, () => open(f.view))));
-  for (const p of answer.partners) {
-    const host = new URL(p.url).host;
-    notes.append(p.text ? make('section', { class: 'qa-foreign' }, make('header', {}, make('b', {}, w('foreignBy', host)), make('span', { class: 'qa-tag' }, w('foreign'))), make('blockquote', { cite: p.url }, ...linked(p.text)), make('p', {}, w('foreignFoot'), ' ', make('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, w('open')))) : note(w('foreignNone', host)));
-  }
+function writeAnswer({ lang, title: words, line: finding, body: parts, view, caution, declined, always }) {
+  const zh = lang === 'zh';
+  headline.replaceChildren(...tie(words));
+  line.replaceChildren(...tie(finding || '')); line.hidden = !finding;
+  body.replaceChildren(...parts.map(({ text, lines, buttons, partner }) => text ? make('p', { class: 'qa-answer' }, ...tie(text)) : lines ? make('ul', { class: 'qa-answer' }, ...lines.map((l) => figure(l, zh)))
+    : buttons ? make('div', { class: 'qa-chips' }, ...buttons.map((step) => plain(step.label, () => press(step)))) : foreign(partner)));
+  body.lang = line.lang = zh ? 'zh-CN' : 'en';
+  for (const text of [!view && w('rest'), caution, declined, always].filter(Boolean)) notes.append(note(text));
+}
+function foreign({ url, text }) {
+  const { host } = new URL(url);
+  return text ? make('section', { class: 'qa-foreign' }, make('header', {}, make('b', {}, w('foreignBy', host)), make('span', { class: 'qa-tag' }, w('foreign'))), make('blockquote', { cite: url }, ...linked(text)), make('p', {}, w('foreignFoot'), ' ', make('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, w('open'))))
+    : make('p', { class: 'qa-answer' }, w('foreignNone', host));
 }
 
-// Another site is asked only after the visitor saw the whole text it would get.
-function askConsent({ peerLabel, peerOrigin, requestText }) {
+// Another site is asked only after the visitor saw the whole text it would get: the question itself.
+function askConsent({ name, host, text }) {
   return new Promise((resolve) => {
     if (!running) return resolve('decline');
-    running.consent = { name: peerLabel, host: peerOrigin.replace(/^https?:\/\//, ''), text: sentWords(requestText), answer: (decision) => { running.consent = null; resolve(decision); paint(); input.focus(); } };
+    running.consent = { name, host, text, answer: (decision) => { running.consent = null; resolve(decision); paint(); input.focus(); } };
     paint().then(() => notes.querySelector('.qa-consent')?.focus());
   });
-}
-// The runtime sends the question as {"inquiry": "…"}: the reader sees the words. Anything else is shown as it is.
-function sentWords(text) {
-  try { const sent = JSON.parse(text); if (Object.keys(sent).join() === 'inquiry' && typeof sent.inquiry === 'string') return sent.inquiry; } catch { /* plain words */ }
-  return text;
 }
 const consentCard = ({ name, host, text, answer }) => make('div', { class: 'qa-consent', role: 'group', tabIndex: -1, 'aria-labelledby': 'qa-consent-h' },
   make('h2', { id: 'qa-consent-h' }, w('consent')), make('p', {}, w('consentText', name, host), ' ', make('q', {}, text)),
@@ -225,6 +202,7 @@ async function paint() {
   if (step !== current) { current = step; historyOpen = false; notice = ''; }
   const mine = ++painting, state = Atlas.state(), turn = turns[current];
   const drawn = !running && state.show ? await conversation.readings.shown(state.show, state) : null;
+  const answer = running ? null : turn ? turn.answer : shows(drawn) ? await linkedAnswer(state) : null;
   if (mine !== painting) return;
   paintForm(turn);
   const stale = !!turn?.key && !!state.show && turn.key !== viewKey(state), view = running ? running.read.find(shows) : drawn;
@@ -239,20 +217,12 @@ async function paint() {
     const done = running.read.map((t) => title(Atlas.lang(), t)), now = running.asking ? [...done, w('asking', running.asking)] : [...done, done.length ? w('writing') : w('reading')];
     steps.replaceChildren(...now.map((text, i) => make('li', i < now.length - 1 ? { 'data-done': '' } : {}, text))); steps.hidden = !!running.consent;
     if (running.consent) notes.append(consentCard(running.consent));
-  } else if (turn) {
-    paintTrail(turn.question);
-    headline.replaceChildren(...tie(turn.answer.title));
-    writeAnswer(turn.answer, !stale);
+  } else if (answer) {                                    // an answer, or a view from a link: every word of it from code
+    paintTrail(turn?.question || '');
+    writeAnswer(answer);
     if (!shows(drawn)) byId('affiliations-title').textContent = w('first');
     for (const el of [line, ...body.children]) el.classList.toggle('is-stale', stale);
     if (stale) notes.append(note(w('moved'), ' ', plain(w('restore'), restore)));
-  } else if (shows(drawn)) {                            // a view from a link, or one the reader picked: all of it from code
-    const lang = Atlas.lang(), f = finding(lang, drawn);
-    paintTrail('');
-    headline.replaceChildren(...tie(title(lang, drawn)));
-    if (f) { line.replaceChildren(...tie(f.line)); line.hidden = !f.line; body.append(make('p', { class: 'qa-answer' }, ...tie(f.who))); }
-    if (new Set(drawn.reading.figures.map((x) => x.origin.cc)).size > 1) notes.append(note(AtlasShared.wording[lang].caution));
-    body.append(...drawn.reading.refusals.filter((r) => r.reason !== 'no_field_sample').map((r) => make('p', { class: 'qa-answer' }, ...tie(refusalText(lang, r)))));
   } else {
     if (over) { over = false; Atlas.redraw(); return; }   // the page writes its own first view, and paint runs again
     lede.hidden = false; basis();
@@ -262,8 +232,15 @@ async function paint() {
   if (shows(view) && !running) { const ids = [...box.querySelectorAll('.qa-row')].map((r) => r.dataset.fig); select(ids.includes(selected) ? selected : ids[0]); }
   fit();
 }
-// The id the conversation gave a figure, so that sentence, pill and row are one; a figure nobody asked about has none.
+// The id the conversation gave a figure, so that line, pill and row are one.
 const idOf = (f) => conversation.ledger.ids.get(JSON.stringify(f));
+// A view from a link, as an answer in the language of the page.
+let link = {};
+async function linkedAnswer(state) {
+  const lang = Atlas.lang(), key = `${lang}|${viewKey(state)}`;
+  if (link.key !== key) link = { key, answer: await conversation.open({ view: state }, lang) };
+  return link.answer;
+}
 
 function paintForm(turn) {
   const own = current < 0 && !running && !Atlas.state().show;
@@ -274,11 +251,11 @@ function paintForm(turn) {
   key.placeholder = w('paste'); keyOpen.title = w('key'); keyOpen.setAttribute('aria-label', w('key')); keyOpen.setAttribute('aria-expanded', String(!keyBox.hidden));
   remove.hidden = !assistant.hasOwnKey; saved.textContent = assistant.hasOwnKey ? w('saved') : '';
   examples.hidden = !own || !!notice;
-  examples.replaceChildren(...w('examples').map((text) => make('button', { class: 'qa-ex', type: 'button', onclick: () => ask(text) }, text)));
+  examples.replaceChildren(...EXAMPLES.map((step) => ({ ...step, label: stepLabel(Atlas.lang(), step) })).map((step) => make('button', { class: 'qa-ex', type: 'button', onclick: () => press(step) }, step.label)));
 }
 
 function paintTrail(question) {
-  const at = running ? turns.length : current, last = turns[at - 1], before = at > 0 ? (last.answer.findings.length ? last.answer.title : last.question) : w('first');
+  const at = running ? turns.length : current, last = turns[at - 1], before = at > 0 ? (last.answer.line || last.answer.view && last.answer.body.some((b) => b.lines) ? last.answer.title : last.question) : w('first');
   const earlier = turns.map((turn, i) => ({ turn, i })).filter(({ i }) => i !== at).reverse();
   trail.hidden = false;
   trail.replaceChildren(...[
@@ -336,7 +313,6 @@ function placePills() {
 const LOAD = performance.timeOrigin, stepOf = (turn) => ({ turn, load: LOAD });
 const openKey = (show) => { keyBox.hidden = !show; keyOpen.setAttribute('aria-expanded', String(show)); };
 async function move(hash, turn) { historyOpen = false; selected = null; await Atlas.openLink(hash, stepOf(turn)); await paint(); }
-async function open(view) { current = -1; notice = ''; home ??= location.hash; await move(hashOf(view), -1); trail.querySelector('.qa-back')?.focus(); }
 // To an earlier answer, or (-1) to where the visitor was before the first one.
 async function go(i) {
   current = i; notice = '';
@@ -363,14 +339,23 @@ async function ask(question) {
   running = null;
   if (answer?.usedUp) { notice = ['usedUp']; input.value = question; openKey(true); }
   else if (failed || !answer || answer.stopped) { const status = failed?.status || failed?.httpStatus; notice = ['failedWith', [401, 403].includes(status) ? 'key' : [402, 429].includes(status) ? 'limit' : 'other']; input.value = question; }
-  else {
-    home ??= location.hash;
-    const here = Atlas.state();
-    turns.push({ question, answer, hash: hashOf(answer.view || REST), key: answer.view ? viewKey({ origin: here.origin, ...answer.view }) : null });
-    current = turns.length - 1;
-    return move(turns[current].hash, current);
-  }
+  else return settle(question, answer);
   await paint();
+}
+async function settle(question, answer) {
+  home ??= location.hash;
+  turns.push({ question, answer, hash: hashOf(answer.view || REST), key: answer.view ? viewKey({ origin: Atlas.state().origin, ...answer.view }) : null });
+  current = turns.length - 1;
+  await move(turns[current].hash, current);
+}
+// A next step is a view of the atlas: it is answered without a model, and the model is told of it.
+async function press(step) {
+  if (running) return;
+  const answer = await conversation.open(step, turns[current]?.answer.lang || Atlas.lang());
+  if (!answer) return;
+  notice = ''; openKey(false); assistant.remember(step.label, answer.kept);
+  await settle(step.label, answer);
+  trail.querySelector('.qa-back')?.focus({ preventScroll: true });
 }
 for (const lang of ['en', 'zh']) WORDS[lang].failedWith = (kind) => WORDS[lang].failed[kind];
 
@@ -413,7 +398,7 @@ addEventListener('resize', fit); document.fonts.ready.then(fit);
 
 // ---------- start ----------
 (async () => {
-  const [ui] = await Promise.all([import('../runtime/ui.js'), assistant.start(), conversation.atlas]);
+  const [ui] = await Promise.all([import('../runtime/ui.js'), assistant.start(), conversation.origins()]);
   providers = ui.API_KEY_PROVIDERS; providerForApiKey = ui.providerForApiKey;
   provider.append(...providers.map((p, i) => make('option', { value: i }, p.name)));
   provider.value = Math.max(0, providers.findIndex((p) => p.router === getSelectedByokProfile()?.router)); provider.dispatchEvent(new Event('change'));

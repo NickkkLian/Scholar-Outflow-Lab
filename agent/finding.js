@@ -1,7 +1,9 @@
 // The finding of a reading, in words, worked out from the published ranges. This is the sentence the reader gets first.
-// It says that one share is larger only when the two ranges do not overlap.
+// It says that one share is larger only when the two ranges do not overlap. "Stayed" is about the country, also after a
+// university: the last affiliation is in that country, not at that university.
 import '../atlas-shared.js';
-import { comparison, placeName, withThe } from './ledger.js';
+import { comparison } from './ledger.js';
+import { SAY, placeName, withThe } from './say.js';
 const { countryIn, fieldIn, stayIn, wording } = globalThis.AtlasShared;
 
 const originOf = (lang, f) => countryIn(lang, f.origin.cc, f.origin.name);
@@ -18,7 +20,8 @@ export function compare(lang, figures) {
   if (rows.length === 2) {
     if (close.length) return zh ? `${spaced(top)}和${spaced(next)}的估计范围有重叠，谁高谁低还不能确定。`.trim() : `${upper(spaced(top))} and ${spaced(next)}: the ranges overlap, so the order between them is not settled.`;
     if (byOrigin) return zh ? `从${name(top)}出发的研究者，留下的比例高于从${name(next)}出发的，两个估计范围不重叠。` : `A larger share of the researchers from ${spaced(top)} stayed than of those from ${spaced(next)}; the ranges do not overlap.`;
-    return zh ? `留在${spaced(top)}的比例高于${spaced(next)}，两个估计范围不重叠。` : `A larger share stayed ${inst ? 'at' : 'in'} ${spaced(top)} than ${inst ? 'at' : 'in'} ${spaced(next)}; the ranges do not overlap.`;
+    if (inst) return zh ? `在${spaced(top)}工作过的人，留在当地国家的比例高于在${spaced(next)}工作过的，两个估计范围不重叠。` : `After ${spaced(top)} a larger share stayed in the country than after ${spaced(next)}; the ranges do not overlap.`;
+    return zh ? `留在${spaced(top)}的比例高于${spaced(next)}，两个估计范围不重叠。` : `A larger share stayed in ${spaced(top)} than in ${spaced(next)}; the ranges do not overlap.`;
   }
   const others = close.map(spaced), kind = byOrigin ? '出发国' : inst ? '机构' : '国家';
   if (!close.length) return zh ? `比例最高的是${spaced(top)}，其他${kind}的估计范围都够不到它。` : `Highest share: ${spaced(top)}; no other range reaches it.`;
@@ -31,7 +34,7 @@ export function compare(lang, figures) {
 // A list picked out of many goes by the low end of each range (readings.js), so its sentence says so: a small sample
 // outside the list can have a higher rate.
 function firstOfMany(lang, { action, reading }) {
-  const f = reading.figures[0], n = reading.counts[0].value, inst = action === 'rank_institutions', zh = lang === 'zh';
+  const f = reading.figures[0], n = reading.total, inst = action === 'rank_institutions', zh = lang === 'zh';
   if (!f.range) return compare(lang, reading.figures);
   const name = placeName(lang, f.place), where = reading.oneCountry ? countryIn(lang, f.place.cc, f.place.name) : '';
   if (zh) return `${where ? where + ' ' : ''}${n} ${inst ? '所机构' : '个目的地'}中，${name}${/\p{Script=Latin}$/u.test(name) ? ' ' : ''}排第一（按估计范围的下限排序）。`;
@@ -48,18 +51,11 @@ function who(lang, { action, reading }) {
   return zh ? `从${origin}出发、在${where || '境外'}工作 ${stay}的${field ? field + '学科' : ''}研究者。` : `Researchers from ${origin} who worked ${where ? `in ${withThe(lang, where)}` : 'abroad'} for ${stay}${field ? `, in ${field}` : ''}.`;
 }
 
-// A finding: {who, line, items}. The line is the comparison, when there is one; items are all figures of the reading,
-// each a name and an id.
+// A finding: who was counted, and the comparison, when there is one.
 export function finding(lang, turn) {
-  const { action, reading, ids } = turn, zh = lang === 'zh';
-  if (action === 'about_the_data' && reading.caveats) return { who: '', line: '', items: [...Object.values(wording[lang].legend), reading.stays.map((s) => stayIn(lang, s)).join(zh ? '；' : '; ')].map((name) => ({ name })) };
-  if (!reading.figures.length) return null;
-  const looked = action === 'look_up_institution', nameOf = (f) => looked ? (f.field ? `${fieldIn(lang, f.field)}${zh ? '，' : ', '}` : '') + wording[lang].legend[f.outcome]
-    : action === 'compare_origins' ? originOf(lang, f) : placeName(lang, f.place) + (f.place.institution && !reading.oneCountry ? ` (${countryIn(lang, f.place.cc, f.place.name)})` : '');
-  return {
-    who: who(lang, turn), line: looked || reading.figures.length < 2 ? '' : reading.order === 'cautious' ? firstOfMany(lang, turn) : compare(lang, reading.figures),
-    items: reading.figures.map((f, i) => ({ name: nameOf(f), id: ids[i] })),
-  };
+  const { action, reading } = turn;
+  if (!reading.figures.length) return { who: '', line: '' };
+  return { who: who(lang, turn), line: action === 'look_up_institution' || reading.figures.length < 2 ? '' : reading.order === 'cautious' ? firstOfMany(lang, turn) : compare(lang, reading.figures) };
 }
 
 // The headline of the answer's view. Rates of another outcome than "stayed" are named in it.
@@ -69,8 +65,7 @@ export function title(lang, turn) {
 }
 function headline(lang, turn) {
   const { action, reading } = turn, f = reading.figures[0], zh = lang === 'zh';
-  if (action === 'about_the_data') return zh ? '这些数据是什么' : 'What this data is';
-  if (!f) return zh ? '这份数据里没有' : 'Not in this data';
+  if (!f) return SAY[lang][reading.passages ? 'about' : 'notInData'];
   const names = [...new Set(reading.figures.map((x) => placeName(lang, x.place)))], few = names.length === 2 ? names.join(zh ? '还是' : ' or ').replace(/(?<=\p{Script=Latin})还是(?=\p{Script=Latin})/u, ' 还是 ') : names.length <= 3 ? names.join(zh ? '、' : ', ') : '';
   const several = reading.view?.of?.length ? (zh ? `${names.length} 个目的地` : `${names.length} destinations`) : '';
   if (action === 'compare_origins') return zh ? `在${placeName(lang, f.place)}：按出发国比较` : `${placeName(lang, f.place)}, by starting country`;
