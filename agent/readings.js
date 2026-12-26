@@ -72,7 +72,7 @@ export function createReadings({ load, origins }) {
     if (tooSmall.length && !place) refusals.push({ reason: 'destination_not_in_data', asked: to ? { cc: to } : { text: destination } });
     else if (tooSmall.length) refusals.push({ reason: 'sample_too_small', place, origins: tooSmall, floor, stay: bounds });
     figures.sort(byRate);
-    return { figures, order: 'rate', counts: [{ unit: 'origins', value: figures.length }], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null };
+    return { figures, order: 'rate', counts: figures.length ? [{ unit: 'origins', value: figures.length }] : [], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null };
   }
 
   const instPlace = (it) => ({ cc: it.cc, name: it.country, institution: it.name });
