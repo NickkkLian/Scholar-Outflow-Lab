@@ -97,14 +97,15 @@ The atlas itself, its data and its six views are older. New since then:
 | Nov 12 to Dec 25 | README and page text made plainer; when the data was harvested | f541c16, f08e78f, c039175 |
 | Dec 26 | One file for names and wording, minimum samples read from the data, links that move the atlas | af495f3 |
 | Dec 26 | The assistant: five reads, the published network, the question box | 3ea1844 |
-| Dec 26 | The finding written by code; a first check of the model's sentences, since replaced | 4d4e563, 72c8765, cce50c9 |
+| Dec 26 | The finding written by code; a first check of the model's sentences, since replaced | 4d4e563, 72c8765, cce50c9, ff32ec4 |
 | Dec 26 | The same reads for agents of other sites | 7192f6d |
 | Dec 26 | The relay, code and tests | 6a69509, 707c9d9 |
-| Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf, 9a0562c |
+| Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf, 9a0562c, a993ad3, 6e55933 |
 | Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa, de618a5, d565431 |
 | Dec 26 | Ranges for returned, both countries and moved on, worked out by the page | cd297a4 |
 | Dec 26 | A count of places and a place in the ranking name their starting country and length of stay; the date of a data file names its country | e06aef8, a7019d0 |
-| Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee, 3b0bb81 |
+| Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee, 3b0bb81, 3f5f09b |
+| Dec 26 | A question that names a route gets its figure, also when the model read nothing | 44d7867 |
 
 The files in `data/` did not change.
 
