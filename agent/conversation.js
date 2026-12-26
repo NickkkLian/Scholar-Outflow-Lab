@@ -29,6 +29,8 @@ export class Conversation {
 
   // What a website_* tool returns to the model: ids and what they are about, no values.
   async read(action, args) {
+    // Into one place from one starting country is a route, whichever way it was asked for.
+    if (action === 'compare_origins' && args.origins?.length === 1) [action, args] = ['compare_destinations', { ...args, origin: args.origins[0], destinations: [args.destination] }];
     const turn = await this.#take({ action, reading: await this.readings[action](args) });
     this.ledger.turn.push(turn);
     this.onRead?.(turn);
@@ -66,7 +68,7 @@ export class Conversation {
 
     const shown = rates.map((id) => ledger.entries.get(id)), first = main?.reading.figures[0];
     const origin = new Set([...shown, ...(main?.reading.figures || [])].map((f) => f.origin.cc)).size > 1, para = (words) => words && { text: words };
-    const lines = shown.map((f, i) => ({ id: rates[i], entry: f, ...lineOf(lang, f, { origin: origin || !main, stay: f.stay.key !== first?.stay.key }), whole: quoteOf(lang, f) }));
+    const lines = shown.map((f, i) => ({ id: rates[i], entry: f, ...lineOf(lang, f, { origin: origin || !main || main.reading.view.kind === 'from', stay: f.stay.key !== first?.stay.key }), whole: quoteOf(lang, f) }));
 
     // The buttons: the 13 starting countries where one is missing; what else was read, and the next steps, those the model
     // chose or else the first ones; the examples where there is nothing to go on from.

@@ -50,6 +50,11 @@ test('a line says what the title does not: the starting country, the length of s
   assert.match((await turn('x', [IRAN, to('Iran', ['Canada'], { stay: 'long6' })], 'f1 f3')).text, /^Canada, 6 or more years: /m);
   assert.doesNotMatch((await turn('x', [IRAN], 'f1')).text, /^Canada, /m);
 });
+test('one starting country into one place: the starting country is always said', async () => {
+  const { answer, conversation } = await turn('pakistani here, 6+ years in the US', [['compare_origins', { destination: 'United States', origins: ['Pakistan'], stay: 'long6' }]], 'f1');
+  assert.deepEqual([answer.title, answer.view.show], ['From Pakistan: United States', 'dest:us']);
+  assert.match(asText(await conversation.open({ view: { show: 'from:us:pk', origin: 'pk', stay: 'long6' } }, 'en')), /^From Pakistan to the United States: /m);
+});
 test('each outcome has its own words', async () => {
   const [toronto] = [[['look_up_institution', { origin: 'China', name: 'University of Toronto' }]]];
   const en = (await turn('x', toronto, 'f1 f2 f3 f4')).text, zh = (await turn('中国', toronto, 'f1 f2 f3 f4')).text;

@@ -29,6 +29,7 @@ const BREAKS = [
   ['a university in the place of its country', 'agent/say.js', '`stayed in ${there}`', '`stayed at ${institution}`'],
   ['the low end of a range', 'agent/say.js', "percent(f.range[0]).replace('%', '')}", "percent(f.value).replace('%', '')}"],
   ['a line without its length of stay', 'agent/say.js', 'more.stay && stayIn(lang, f.stay)', 'false'],
+  ['a line without its starting country', 'agent/conversation.js', " || main.reading.view.kind === 'from'", ''],
   ['another outcome is called "stayed"', 'agent/say.js', "ret: `returned to ${from}`, onward: 'moved", "ret: 'stayed', onward: 'moved"],
   // the reads and the view
   ['no minimum sample', 'agent/readings.js', 'named.push(cc) && country.strata[stay].n < floor)', 'named.push(cc) && false)'],
