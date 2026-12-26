@@ -80,8 +80,8 @@ export class Conversation {
       lang, line, title: main ? title(lang, main) : refusals.length ? say.notInData : partners.length ? (partners[0].text ? say.answered : say.partnerEmpty)(partners[0].name) : passages.length ? say.about : said.title,
       // From top to bottom: a paragraph, the lines of the figures, or a row of buttons.
       body: [
-        para(who), lines.length && { lines }, ...passages.map((id) => para(passageIn(lang, ledger.entries.get(id)))), ...[...new Set(refusals.map((r) => refusalText(lang, r)))].map(para), para(marker), ...partners.map((partner) => ({ partner })),
-        ...(about ? [] : [para(said?.text)]), starts.length && { buttons: starts }, steps.length && { buttons: steps }, ...(about ? [para(said.text), examples] : !starts.length && !steps.length ? [examples] : []),
+        ...(about || starts.length ? [] : [para(said?.text)]), para(who), lines.length && { lines }, ...passages.map((id) => para(passageIn(lang, ledger.entries.get(id)))), ...[...new Set(refusals.map((r) => refusalText(lang, r)))].map(para), para(marker), ...partners.map((partner) => ({ partner })),
+        starts.length && para(said?.text), starts.length && { buttons: starts }, steps.length && { buttons: steps }, ...(about ? [para(said.text), examples] : !starts.length && !steps.length ? [examples] : []),
       ].filter(Boolean),
       caution: origin ? wording[lang].caution : null, declined: declined && !partners.length ? say.declined : null, always: say.always,
       view: seen ? viewOf(seen) : null, kept: [...ids, main && `(${title('en', main)}, ${stayIn('en', first.stay)})`].filter(Boolean).join(' ') || reply,

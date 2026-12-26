@@ -80,6 +80,14 @@ test('something read and no known id: the view and its finding, and what the atl
 });
 
 // ---- replies and reasons ----
+test('what the atlas has no figure on is said before the figure it has', async () => {
+  for (const id of ['r_none', 'r_elsewhere']) for (const ids of [`${id} f1`, `f1 ${id}`]) {
+    const { body, title } = (await turn('Chances of a visa for Canada, from Iran?', [to('Iran', ['Canada'])], ids)).answer;
+    assert.equal(title, 'From Iran: Canada');
+    assert.equal(body[0].text, REPLIES[id].en.text);
+    assert.ok(body[2].lines);
+  }
+});
 test('the 13 starting countries are buttons, and each one has an answer', async () => {
   for (const [reads, text] of [[[], 'r_start'], [[to('Poland', ['France', 'Germany'])], 'r_start'], [[to('Poland', ['France', 'Germany'])], ''], [[to('Poland', ['Portugal'], { stay: 'short' })], '']]) {
     const { answer, conversation } = await turn('France or Germany?', reads, text), buttons = answer.body.find((b) => b.buttons).buttons;
