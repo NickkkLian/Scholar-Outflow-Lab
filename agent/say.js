@@ -46,12 +46,12 @@ export const refusalInFull = (lang, r) => refusalText(lang, r) + (r.covered ? `$
 
 export const SAY = {
   en: {
-    notInData: 'Not in this data:', removed: 'sentence removed', withheld: (n) => `${n === 1 ? 'One sentence was' : `${n} sentences were`} removed: the model wrote a number itself, without a sample size and a range.`, claims: (n) => `${n === 1 ? 'One sentence was' : `${n} sentences were`} removed: how figures compare is worked out from their ranges, not by the model.`, noReading: 'This answer used no figure from the atlas.',
+    notInData: 'Not in this data:', removed: 'sentence removed', withheld: (n) => `${n === 1 ? 'One sentence was' : `${n} sentences were`} removed: the model wrote a number itself, without a sample size and a range.`, advice: (n) => `${n === 1 ? 'One sentence was' : `${n} sentences were`} removed: the atlas gives no advice on where to go.`, claims: (n) => `${n === 1 ? 'One sentence was' : `${n} sentences were`} removed: how figures compare is worked out from their ranges, not by the model.`, noReading: 'This answer used no figure from the atlas.',
     answered: (name) => `${name} answered`, noFigure: 'An answer without figures', declined: 'Not asked. Nothing was sent.',
     partnerSays: (name) => `${name} answered. These are its own words, not figures of this atlas:`, partnerEmpty: (name) => `${name} gave no answer.`,
   },
   zh: {
-    notInData: '不在这份数据里：', removed: '已移除一句', withheld: (n) => `移除了 ${n} 句话：里面的数字是模型自己写的，没有样本量，也没有估计范围。`, claims: (n) => `移除了 ${n} 句话：数字之间谁高谁低是按估计范围算出来的，不由模型来说。`, noReading: '这个回答没有用到本图集的数字。',
+    notInData: '不在这份数据里：', removed: '已移除一句', withheld: (n) => `移除了 ${n} 句话：里面的数字是模型自己写的，没有样本量，也没有估计范围。`, advice: (n) => `移除了 ${n} 句话：这份数据不能告诉你该去哪里。`, claims: (n) => `移除了 ${n} 句话：数字之间谁高谁低是按估计范围算出来的，不由模型来说。`, noReading: '这个回答没有用到本图集的数字。',
     answered: (name) => `${name} 的回答`, noFigure: '没有用到数字的回答', declined: '没有询问，什么都没有发出。',
     partnerSays: (name) => `${name} 的回答。以下是对方的原话，不是本图集的数字：`, partnerEmpty: (name) => `${name} 没有给出回答。`,
   },

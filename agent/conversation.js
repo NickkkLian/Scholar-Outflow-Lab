@@ -58,7 +58,7 @@ export class Conversation {
       blocks: checked.blocks.map((b) => ({ ...b, parts: b.parts.map((p) => p.id ? { figure: figure(p.id, b.parts.map((q) => q.text || '').join(' ')) } : p) })),
       caution: new Set(shown.filter((e) => e.type === 'rate').map((e) => e.origin.cc)).size > 1 ? wording[lang].caution : null,
       refusals: [...new Set(refusals.map((r) => refusalText(lang, r)))], covered: refusals.some((r) => r.reason === 'origin_not_covered') ? covered : [],
-      notes: [checked.withheld && say.withheld(checked.withheld), checked.claims && say.claims(checked.claims), declined && say.declined, plain && !declined && !/^Stage 1 check/.test(checked.kept) && say.noReading].filter(Boolean),
+      notes: [checked.withheld && say.withheld(checked.withheld), checked.claims && say.claims(checked.claims), checked.advice && say.advice(checked.advice), declined && say.declined, plain && !declined && !/^Stage 1 check/.test(checked.kept) && say.noReading].filter(Boolean),
       partners, link: (main || turns.findLast((t) => t.reading.link))?.reading.link || null, kept: checked.kept,
     };
   }

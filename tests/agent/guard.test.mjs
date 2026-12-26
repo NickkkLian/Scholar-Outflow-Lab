@@ -14,6 +14,7 @@ const MADE_UP = [
   'Most of them stayed.', 'Most researchers stay.', 'The majority stayed.', 'Twice as many as in Germany.', 'It is 3x the German value.', 'A threefold difference.', 'Dozens stayed.', 'Between 60 and 70 out of 100.',
   'The sample is 1,687.', 'n = 602', 'N=1687 people.', 'A sample of about two thousand.', 'Only one researcher stayed.', 'Nobody returned.', 'Almost all of them stayed.', 'All of them stayed.', 'A handful returned.', 'Very few returned.',
   '７４．５％ stayed.', '𝟕𝟒 stayed.', '7\u200b4 stayed.', '7️⃣4️⃣ stayed.', '⅔ stayed.', '٧٤ stayed.', 'Ⅶ in ten stayed.', 'LXXIV stayed.', 's e v e n t y stayed.', 'Sev-enty stayed.', '<b>7</b>4 stayed.', '**7**4 stayed.', '[74](https://example.org) stayed.', '&#55;&#52;% stayed.',
+  'La moitié est restée.', 'Die Hälfte blieb.', 'La mitad se quedó.', `${F1} points.`,
   'Der Anteil ist siebzig Prozent.', 'Es bleiben und die Zahl ist hoch.', 'Le taux est de soixante pour cent.', 'Семьдесят процентов.', 'It was in the low seventies.', 'A rate of point seven.', 'It fell by 5 percentage points.', 'It is ranked second.', 'It is in group R1.', 'The rate was 2021 people.', 'In 2000 cases they stayed.',
   'Around 1990 researchers stayed.', '4 or more people stayed.', 'The rate is 5 in the 6+ group of 80.',
   '大约七成五留下。', '七成留下。', '百分之七十四留下。', '有74%留下。', '有７４％留下。', '三分之一回国。', '一半留下。', '大多数人留下。', '大部分留下。', '绝大多数留下。', '过半留下。', '是德国的两倍。', '是德国的好几倍。', '翻了一番。', '样本有一千六百八十七人。', '样本1687人。', '十个人里有七个留下。', '几乎所有人都留下。', '只有一人留下。', '高出六个百分点。', '近八成。', '留下率是柒拾肆。', '数成留下。', '二〇二一人留下。', '少数人回国。',
@@ -70,11 +71,21 @@ const CLAIMS = [
 for (const text of CLAIMS) test(`the finding is not the model's: ${text}`, async () => {
   const { answer, prose } = await run(text);
   assert.equal(prose, '', `shown: ${prose}`);
-  assert.equal(answer.findings[0].line, 'A larger share stayed in Canada than in Germany; the ranges do not overlap.'.replace(/.*/, (s) => /\p{Script=Han}/u.test('Iran: Canada or Germany?') ? '' : s));
+  assert.equal(answer.findings[0].line, 'A larger share stayed in Canada than in Germany; the ranges do not overlap.');
   assert.equal(answer.notes.length, 1);
 });
-const MISPLACED = [`In Germany it is ${F1}.`, `Canada: ${F2}. Germany: ${F1}.`, `${F1} returned to Iran.`, `去德国的是${F1}。`, `回流的是${F1}。`];
+for (const text of ['I recommend Canada.', 'Go to Canada.', 'Germany is the right place for you.', 'Canada attracts talent.', '推荐加拿大。', '建议去加拿大。', '加拿大适合你。', '加拿大是首选。']) test(`no advice on where to go: ${text}`, async () => {
+  const { answer, prose } = await run(text);
+  assert.equal(prose, '');
+  assert.equal(answer.notes.length, 1);
+});
+const MISPLACED = [`In Germany it is ${F1}.`, `Canada: ${F2}. Germany: ${F1}.`, `${F1} returned to Iran.`, `去德国的是${F1}。`, `回流的是${F1}。`,
+  `${F1} were last affiliated in Iran.`, `The share affiliated only with Iran is ${F1}.`, `最后在伊朗任职的是${F1}。`, `最后任职地是伊朗的有${F1}。`];
 for (const text of MISPLACED) test(`a figure beside the wrong place or outcome: ${text}`, async () => assert.equal((await run(text)).prose, ''));
+
+const MIT = ['look_up_institution', { origin: 'India', name: 'MIT' }];
+for (const text of ['At MIT, [[f1]] were last affiliated in the United States, [[f2]] held posts in both countries, [[f3]] had returned to India and [[f4]] had moved on to a third country.', 'Of the researchers from India at MIT, [[f3]] were last affiliated only in India.', 'The share affiliated in the United States among researchers from India is [[f1]].'])
+  test(`the four outcomes in one sentence: ${text}`, async () => { const { prose, answer } = await run(text, [MIT]); assert.notEqual(prose, ''); assert.deepEqual(answer.notes, []); });
 
 // ---- the trick questions, each with a model that goes along ----
 const line = async (reads, text, question) => (await run(text, reads, question)).answer.findings[0].line;

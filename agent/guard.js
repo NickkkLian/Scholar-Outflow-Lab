@@ -41,7 +41,8 @@ const QUANTITY = [
   new RegExp(`\\b(?:(?:only|very)\\s+(?:a\\s+)?few|few\\s+(?:of|${PEOPLE}))\\b`, 'i'),
   new RegExp(`\\b(?:only|just|exactly|about|around|nearly|almost|over|under|than|least)\\s+one\\b|\\bone\\s+(?:in|out of|of every)\\b|\\b(?:one|a single)\\s+(?:${PEOPLE})\\b`, 'i'),
   /[〇零一二两三四五六七八九十百千万亿兆廿卅壹贰貳叁參肆伍陆陸柒捌玖拾佰仟萬億半]/, /倍|翻番|分之|[数數几幾多近]成|多数|多數|少数|少數|大部分|大多|绝大|絕大|过半|寥寥|几乎(?:所有|全部|都|没有?)/,
-  /\bpor ?cientos?\b|\bpour ?cent\b|\bpro[sz]ent\b|\bper ?cento\b|\bpor ?cento\b|\bprocent\b/i,
+  /\bpor ?cientos?\b|\bpour ?cent\b|\bpro[sz]ent\b|\bper ?cento\b|\bpor ?cento\b|\bprocent\b/i, /(?<!\p{L})(?:moitié|hälfte|mitad|metade|metà|majorit[éà]|mehrheit|mayoría|maioria)(?!\p{L})/iu,
+  /[\uE000-\uF8FF]\s*(?:percentage )?points?\b/i,
 ];
 const OTHER_SCRIPT = /[^\p{Script=Latin}\p{Script=Han}\p{Script=Common}\p{Script=Inherited}\uE000-\uF8FF]/u;
 const SPACED_OUT = /(?<!\p{L})(?:\p{Script=Latin}[\s.·•_-]){3,}\p{Script=Latin}(?!\p{L})/u;
@@ -97,12 +98,12 @@ function trueCounts(ledger, atlas) {
 
 // atlas: {origins: how many starting countries there are, years: the numbers in its lengths of time}
 // Returns the blocks to show, the text to keep in the conversation, the ids shown (cited) and the ids that stood only
-// in a sentence left out (lost), how many sentences were left out for a quantity (withheld) and for what they say about
-// the figures (claims), and the topics the code has to answer itself.
+// in a sentence left out (lost), how many sentences were left out for a quantity (withheld), for what they say about
+// the figures (claims) and for telling the reader where to go (advice), and the topics the code has to answer itself.
 export function guard(raw, { ledger, question = '', atlas }) {
   const cited = [], lost = [], topics = new Set(), given = String(raw ?? '').slice(0, 12000).trim();
   // The organiser's conformance check ends with this exact text. Nothing else of that shape can carry a figure.
-  if (/^Stage 1 check finished\. Stage1-[a-z0-9]{6}-done$/.test(given)) return { blocks: [{ kind: 'p', parts: [{ text: given }] }], kept: given, cited, lost, withheld: 0, claims: 0, topics };
+  if (/^Stage 1 check finished\. Stage1-[a-z0-9]{6}-done$/.test(given)) return { blocks: [{ kind: 'p', parts: [{ text: given }] }], kept: given, cited, lost, withheld: 0, claims: 0, advice: 0, topics };
   const marks = [], hold = (piece) => String.fromCharCode(0xE000 + marks.push(piece) - 1);
   const mark = (c) => c >= '\uE000' && c <= '\uF8FF' ? marks[c.charCodeAt(0) - 0xE000] : null;
   const restore = (s, id = (m) => `[[${m.id}]]`) => s.replace(/[\uE000-\uF8FF]/g, (c) => { const m = mark(c); return m.id ? id(m) : restore(m.text, id); });
@@ -145,7 +146,7 @@ export function guard(raw, { ledger, question = '', atlas }) {
 
   // 3. Sentence by sentence. A line is a paragraph or a list item.
   const blocks = [], keptLines = [];
-  let withheld = 0, claims = 0;
+  let withheld = 0, claims = 0, advice = 0;
   // For claims.js: names and idioms as they are, figures as one sign, lengths of stay gone ("4 or more" compares nothing).
   const bare = (s) => s.replace(/[\uE000-\uF8FF]/g, (c) => { const m = mark(c); return m.id ? '\uFFFC' : m.plain ? bare(m.text) : ' '; });
   for (const line of text.split('\n')) {
@@ -159,7 +160,7 @@ export function guard(raw, { ledger, question = '', atlas }) {
       const quantity = !ids.every((m) => m.known) || readsAsQuantity(sentence);
       const claim = !topic && !quantity && heldBack(bare(sentence), ids.map((m) => ledger.entries.get(m.id)));
       const good = !topic && !quantity && !claim;
-      if (topic) { if (!DISCLAIMS.test(words)) topics.add(topic); } else if (quantity) withheld++; else if (claim) claims++;
+      if (topic) { if (!DISCLAIMS.test(words)) topics.add(topic); } else if (quantity) withheld++; else if (claim === 'advice') advice++; else if (claim) claims++;
       if (good) bits.push(restore(sentence)); else if (!topic && bits.at(-1) !== null) bits.push(null);
       (good ? cited : lost).push(...ids.filter((m) => m.known).map((m) => m.id));
       return good;
@@ -172,5 +173,5 @@ export function guard(raw, { ledger, question = '', atlas }) {
     if (parts.at(-1).text) parts.at(-1).text = parts.at(-1).text.trimEnd();
     blocks.push({ kind: item === null ? 'p' : 'li', parts });
   }
-  return { blocks, kept: keptLines.join('\n'), cited: [...new Set(cited)], lost: [...new Set(lost)].filter((id) => !cited.includes(id)), withheld, claims, topics };
+  return { blocks, kept: keptLines.join('\n'), cited: [...new Set(cited)], lost: [...new Set(lost)].filter((id) => !cited.includes(id)), withheld, claims, advice, topics };
 }

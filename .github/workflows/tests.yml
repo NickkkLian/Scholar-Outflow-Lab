@@ -61,6 +61,23 @@ jobs:
           python tests/make_fixture.py
           git diff --exit-code -- tests/fixtures
 
+  assistant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: answers against the data files, the guard, the view, the bridge
+        run: node --test "tests/agent/*.test.mjs"
+      - name: the relay's limits
+        run: node --test relay/relay.test.mjs
+      - name: every part of the guard and of the limits is caught when broken
+        run: node tests/agent/break.mjs
+
   stylesheet:
     runs-on: ubuntu-latest
     steps:

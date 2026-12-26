@@ -16,12 +16,14 @@ const BREAKS = [
   ['any count passes', 'agent/guard.js', '(_, n) => counts[unit].has(toNumber(n)));\n    keep', '() => true);\n    keep'],
   ['visa and odds pass', 'agent/guard.js', "VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null", 'null'],
   ['comparisons by the model pass', 'agent/claims.js', "return 'claim';", 'return null;'],
+  ['advice passes', 'agent/claims.js', "return 'advice';", 'return null;'],
   ['a figure beside the wrong place passes', 'agent/claims.js', "&& near.cc !== f.origin.cc) return 'mismatch'", "&& near.cc !== f.origin.cc) return null"],
   ['the direction of the finding is turned around', 'agent/finding.js', 'sort((a, b) => b.value - a.value)', 'sort((a, b) => a.value - b.value)'],
   ['overlapping ranges count as apart', 'agent/ledger.js', "a.range[0] > b.range[1] ? 'higher'", "a.value > b.value ? 'higher'"],
   ['the model sees the values', 'agent/ledger.js', 'const row = { id: ids[i],', 'const row = { id: ids[i], value: f.value,'],
   ['no minimum sample', 'agent/readings.js', 'else if (country.strata[stay].n < floor)', 'else if (false)'],
   ['the wrong length of stay', 'agent/readings.js', 'figure(data, c.strata[stay], stay, outcome, {', "figure(data, c.strata.long, stay, outcome, {"],
+  ['the address drops the outcome', 'agent/readings.js', "outcome === 'stay' ? '' : outcome]", "'']"],
   ['the relay takes no worst case first', 'relay/budget.js', "await this.storage.put('spent', spent + worstCase);", ''],
   ['the relay lets calls overlap', 'relay/budget.js', 'const result = this.queue.then(change);', 'const result = change();'],
   ['the relay takes too little', 'relay/relay.js', 'nano(bytes + OVERHEAD, PRICE.input)', 'nano(bytes / 4, PRICE.input)'],
@@ -32,8 +34,8 @@ const BREAKS = [
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-break-'));
 let missed = 0;
 try {
-  for (const name of ['agent', 'data', 'relay', 'runtime', 'tests', 'atlas-shared.js']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
-  const run = (file = '') => spawnSync(process.execPath, ['--test', ...(file.startsWith('relay') ? ['relay/relay.test.mjs'] : ['tests/agent/answers.test.mjs', 'tests/agent/guard.test.mjs'])], { cwd: dir, encoding: 'utf8' });
+  for (const name of ['agent', 'data', 'relay', 'runtime', 'tests', 'atlas-shared.js', 'agent-manifest.json', 'scholar_outflow_lab.hocon', 'scholar_outflow_lab.network.json']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
+  const run = (file = '') => spawnSync(process.execPath, ['--test', ...(file.startsWith('relay') ? ['relay/relay.test.mjs'] : ['tests/agent/answers.test.mjs', 'tests/agent/guard.test.mjs', 'tests/agent/view.test.mjs'])], { cwd: dir, encoding: 'utf8' });
   if (run().status !== 0 || run('relay').status !== 0) { console.log('The tests fail before anything is broken.'); missed++; }
   else for (const [label, file, from, to] of BREAKS) {
     const at = path.join(dir, file), text = fs.readFileSync(at, 'utf8');
