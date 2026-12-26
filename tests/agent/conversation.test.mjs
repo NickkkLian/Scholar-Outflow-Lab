@@ -99,6 +99,11 @@ test('the 13 starting countries are buttons, and each one has an answer', async 
     if (reads[0]?.[1].stay !== 'short' && reads.length) assert.equal(buttons.find((b) => b.view.origin === 'cn').view.show, 'dest:fr,de');   // the comparison that was asked for
   }
 });
+test('a place without a starting country: the view of the place, and each country leads to its own share there', async () => {
+  const { answer, conversation } = await turn('Would someone like me stay in Canada?', [['compare_origins', { destination: 'Canada' }]], 'r_start'), { buttons } = answer.body.find((b) => b.buttons);
+  assert.deepEqual([answer.title, answer.view.show, buttons.length], ['Canada, by starting country', 'from:ca', 13]);
+  assert.equal((await conversation.open(buttons.find((b) => b.view.origin === 'in'), 'en')).title, 'From India: Canada');
+});
 test('too few people: the count and the minimum, no rate, and steps that have one', async () => {
   const { text, answer } = await turn('From China to Denmark, 6 or more years?', [to('China', ['Denmark'], { stay: 'long6' })], 's1');
   assert.match(text, /Too few people in the sample for a rate, 6 or more years in Denmark: from Mainland China \(\d+ people\)\. A rate needs 60\./);

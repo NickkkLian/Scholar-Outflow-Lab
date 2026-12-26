@@ -52,8 +52,8 @@ test('an address changed by hand shows nothing instead of failing', async () => 
 });
 
 test('the published texts name the number of starting countries that the data has', () => {
-  for (const file of ['agent-manifest.json', 'scholar_outflow_lab.hocon', 'scholar_outflow_lab.network.json']) {
-    const said = [...fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').matchAll(/(\d+) starting countries/g)].map((m) => Number(m[1]));
+  for (const file of ['agent-manifest.json', 'scholar_outflow_lab.hocon', 'scholar_outflow_lab.network.json', 'agent/say.js']) {
+    const said = [...fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').matchAll(/(\d+) (?:(?:starting )?countries|个国家)/g)].map((m) => Number(m[1]));
     assert.ok(said.length && said.every((n) => n === origins.length), `${file}: ${said}`);
   }
 });

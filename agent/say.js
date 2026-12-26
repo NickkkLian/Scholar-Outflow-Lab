@@ -119,8 +119,8 @@ export const REPLIES = {
     zh: { title: '不是本图集的数字', text: '别处的数字在这里无法核实。本页只显示图集自己统计出来的结果。' },
   },
   r_about: {
-    en: { title: 'What this atlas can answer', text: 'Where researchers from 13 countries were last affiliated after working abroad: by country, by university and by length of stay. For example:' },
-    zh: { title: '这个图集能回答什么', text: '来自 13 个国家的研究者出国工作之后，最后在哪里任职：按国家、按大学、按停留时长。例如：' },
+    en: { title: 'What this atlas can answer', text: 'The atlas shows where researchers from 13 countries were last affiliated after working abroad: by country, by university and by length of stay. For example:' },
+    zh: { title: '这个图集能回答什么', text: '图集显示来自 13 个国家的研究者出国工作之后，最后在哪里任职：按国家、按大学、按停留时长。例如：' },
   },
   r_thanks: {
     en: { title: 'You are welcome', text: 'Ask about another country or university whenever you like.' },

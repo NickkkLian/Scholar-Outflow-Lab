@@ -71,7 +71,8 @@ export class Conversation {
     // The buttons: the 13 starting countries where one is missing; what else was read, and the next steps, those the model
     // chose or else the first ones; the examples where there is nothing to go on from.
     const button = (s) => ({ label: stepLabel(lang, s), view: s.view, or: s.or });
-    const starts = uncovered || reply === 'r_start' ? startsOf(uncovered?.covered || (await this.origins()).map((o) => ({ cc: o.cc, name: o.name })), uncovered?.want).map(button) : [];
+    const place = main?.reading.view?.kind === 'from' ? { of: [first.place.cc], stay: first.stay.key } : undefined;   // a place without a starting country
+    const starts = uncovered || reply === 'r_start' ? startsOf(uncovered?.covered || (await this.origins()).map((o) => ({ cc: o.cc, name: o.name })), uncovered?.want || place).map(button) : [];
     const chosen = picked('step').length ? picked('step') : (seen || turns.at(-1))?.stepIds || [];
     const steps = starts.length ? [] : [...turns.filter((t) => t !== seen && rated(t)).map((t) => ({ label: title(lang, t), view: viewOf(t) })), ...chosen.slice(0, STEPS).map((id) => button(ledger.entries.get(id)))];
     const { who, line } = main ? finding(lang, main) : {}, examples = { buttons: EXAMPLES.map(button) };

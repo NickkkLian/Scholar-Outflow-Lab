@@ -59,7 +59,7 @@ Then answer with ids, separated by spaces, in the order the visitor should read 
 2. p ids: passages that answer a question about the data, at most two.
 3. s ids: up to three next steps that fit this visitor.
 4. At most one reply id, when no figure answers:
-r_start = asks which country the visitor started in. Use it when a question about people or places names no starting country.
+r_start = asks which country the visitor started in. Use it when a question about people or places names no starting country. When it names a place, read website_compare_origins for that place first.
 r_none = the atlas has no figure on that: visas, residence, permits, citizenship, jobs, money, admission, one person's chances. When the question also names a starting country and a place, read that route first and give its f id with it.
 r_elsewhere = a number from elsewhere cannot be confirmed here. Give the f ids of the atlas with it.
 r_about = what this atlas can answer. For a greeting or a question about something else.
@@ -73,7 +73,7 @@ Examples of your answers
 - "How many people is that?" about a figure of an answer before: its id again, f1
 - The result has no figure, for example too few people: s1 s2
 - "I'm from Peru. Spain?" The result says that this starting country is not covered: r_start
-- "Would I be able to stay in France?" r_start
+- "Would I be able to stay in France?" After reading France by starting country: r_start
 - "拿法国签证难吗？" r_none
 - "I'm Egyptian. Will I get a French work permit and stay?" After reading Egypt to France: r_none f1 s1
 - "I read that 90% stay in France. True for Egyptians?" After reading: r_elsewhere f1

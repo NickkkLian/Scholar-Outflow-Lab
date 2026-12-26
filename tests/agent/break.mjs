@@ -38,6 +38,7 @@ const BREAKS = [
   ['a follow-up loses the view', 'agent/conversation.js', 'this.earlier.findLast(holds)', 'undefined'],
   ['a next step without an answer', 'agent/steps.js', 'list.filter((_, i) => answered[i])', 'list'],
   ['a starting country without an answer', 'agent/conversation.js', 'if (or && ', 'if (false && '],
+  ['the place asked about is lost', 'agent/conversation.js', 'uncovered?.want || place)', 'uncovered?.want)'],
   ['the comparison asked for is lost', 'agent/readings.js', '{ of: destinations.map(countryCode).filter(Boolean), stay }', 'undefined'],
   ['the download leaves out the sample size', 'agent/download.js', 'n, ...(ci', "'', ...(ci"],
   // other sites, and the relay

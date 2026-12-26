@@ -87,13 +87,13 @@
 .qa-row.is-pending .bar { opacity: .45; }
 
 /* ---------- consent, and another site's answer ---------- */
-.qa-consent { padding: calc(16 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(10 * var(--u)); box-shadow: var(--shadow-1); display: grid; gap: calc(12 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
+.qa-consent { margin-top: calc(4 * var(--u)); padding: calc(16 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(10 * var(--u)); box-shadow: var(--shadow-1); display: grid; gap: calc(12 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
 .qa-consent h2 { font: 700 calc(16 * var(--u))/1.35 var(--body); letter-spacing: 0; }
 .qa-consent p, .atlas-title .qa-consent p { margin: 0; font: 400 calc(14 * var(--u))/1.5 var(--body); color: var(--text); }
 .qa-consent q { quotes: none; padding: calc(2 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u)); background: var(--soft); font-weight: 700; }
 .qa-consent-row { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); }
 .qa-consent-row .qa-plain { background: var(--surface); min-height: calc(36 * var(--u)); font-size: calc(14 * var(--u)); }
-.qa-foreign { padding: calc(14 * var(--u)) calc(16 * var(--u)); border: calc(1 * var(--u)) dashed var(--border-strong); border-radius: calc(10 * var(--u)); background: var(--soft); display: grid; gap: calc(10 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
+.qa-foreign { margin-top: calc(12 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); border: calc(1 * var(--u)) dashed var(--border-strong); border-radius: calc(10 * var(--u)); background: var(--soft); display: grid; gap: calc(10 * var(--u)); animation: qa-in var(--dur-base) var(--ease-out); }
 .qa-foreign header { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u)); padding: 0; }
 .qa-foreign header b { font: 700 calc(14 * var(--u))/1.3 var(--body); }
 .qa-foreign .qa-tag { padding: calc(2 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u)); background: var(--text); color: var(--base); font: 700 calc(12 * var(--u))/1.4 var(--body); }
