@@ -66,3 +66,17 @@ export function countriesIn(text) {
   const found = [...plain(text).matchAll(LATIN), ...String(text).matchAll(HAN), ...String(text).matchAll(SHORT)];
   return [...new Set(found.map(([name]) => countryCode(name.replaceAll('.', ''))).filter(Boolean))];
 }
+
+// The route a question names, {origin, places}, or null, from one of the 13 starting countries: "Indian researchers in the UK", "from Iran to Canada", "印度人去英国".
+// Where people start is said by the word for the people or by the words around the country, never guessed from two names alone.
+const PEOPLE = { br: 'brazilians?', cn: 'chinese', eg: 'egyptians?', id: 'indonesians?', in: 'indians?', ir: 'iranians?', kr: 'koreans?', mx: 'mexicans?', ng: 'nigerians?', pk: 'pakistanis?', ru: 'russians?', tr: 'turkish|turks?', vn: 'vietnamese' };
+const PEOPLE_IN = Object.entries(PEOPLE).map(([cc, words]) => [cc, new RegExp(`(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])(?! (?:universit|institut|academ|colleg))`, 'u')]);
+export function routeIn(text) {
+  const words = plain(text), from = [
+    ...PEOPLE_IN.filter(([, people]) => people.test(words)).map(([cc]) => cc),
+    ...[...words.matchAll(LATIN)].filter((m) => /(?:^| )from (?:the )?$/.test(words.slice(0, m.index))).map(([name]) => countryCode(name)),
+    ...[...String(text).matchAll(HAN)].filter((m) => /从$/.test(text.slice(0, m.index)) || /^(?:人|出发|学生|学者|的?研究|的?博士)/.test(text.slice(m.index + m[0].length))).map(([name]) => countryCode(name)),
+  ];
+  const [origin, second] = new Set(from.filter((cc) => cc in PEOPLE)), places = countriesIn(text).filter((cc) => cc !== origin);
+  return origin && !second && places.length ? { origin, places } : null;
+}

@@ -5,7 +5,7 @@
 import '../atlas-shared.js';
 import { finding, title } from './finding.js';
 import { Ledger } from './ledger.js';
-import { countriesIn } from './places.js';
+import { countriesIn, routeIn } from './places.js';
 import { createReadings, showOf, thinOf } from './readings.js';
 import { REPLIES, SAY, lineOf, passageIn, quoteOf, refusalText, stepLabel } from './say.js';
 import { EXAMPLES, startsOf, stepsFor } from './steps.js';
@@ -56,10 +56,20 @@ export class Conversation {
     return known.length === 1 ? { of: known, stay: 'long' } : undefined;
   }
 
+  // The model is told to read before it answers about places. Where it read nothing and answers with a figure of another
+  // route, or with "a number from elsewhere" and no figure, the atlas reads the route that the question names. The ids then
+  // are its reply and these figures; null where there is nothing to repair.
+  async #repaired(question, ids) {
+    const route = routeIn(question), rates = ids.map((id) => this.ledger.entries.get(id)).filter((e) => e?.type === 'rate'), replies = ids.filter((id) => id in REPLIES);
+    if (!route || !(rates.length || replies.some((id) => id === 'r_elsewhere' || id === 'r_none')) || rates.some((f) => f.origin.cc === route.origin && route.places.includes(f.place.cc))) return null;
+    await this.read('compare_destinations', { origin: route.origin, destinations: route.places });
+    return [...replies, ...this.ledger.turn.at(-1).ids.slice(0, 3)];
+  }
+
   // What the reader gets. text: what the model returned. partners: [{name, url, text}], the answers of other sites.
   // declined: the visitor did not want another site to be asked. turns: what was read for it.
   async answer(question, text, { partners = [], declined = false, lang = langOf(question), turns: read = this.ledger.turn } = {}) {
-    const { ledger } = this, say = SAY[lang], ids = ledger.named(text), marker = MARKER.exec(String(text ?? '').trim())?.[0];
+    const { ledger } = this, say = SAY[lang], named = ledger.named(text), ids = (!read.length && !partners.length && await this.#repaired(question, named)) || named, marker = MARKER.exec(String(text ?? '').trim())?.[0];
     // With nothing read now, a figure of an earlier answer counts only for the countries it is about.
     const asked = read.length ? [] : countriesIn(question), isAsked = ({ origin, place }) => !asked.length || asked.some((cc) => cc === origin.cc || cc === place.cc);
     const picked = (type) => ids.filter((id) => ledger.entries.get(id)?.type === type), rates = picked('rate').filter((id) => isAsked(ledger.entries.get(id))), turns = this.readings.together(read);

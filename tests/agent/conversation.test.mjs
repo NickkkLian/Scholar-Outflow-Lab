@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Conversation, asText } from '../../agent/conversation.js';
 import { Reach, allowance } from '../../agent/reach.js';
+import { routeIn } from '../../agent/places.js';
 import { REPLIES, SAY } from '../../agent/say.js';
 import { EXAMPLES } from '../../agent/steps.js';
 import { relay } from '../../relay/relay.js';
@@ -158,15 +159,32 @@ test('the relay in the manifest is the one of wrangler.toml, an own key does not
   }
 });
 
-test('nothing read, and the question names another country than an earlier figure: that figure is no answer', async () => {
-  // Seen with the real model on Dec 26: a question about India and the UK was answered with Iran and Canada.
-  for (const [q, first, other] of [['My professor says 85 percent of Indian researchers stay in the UK. Is that right?', 'I am from Iran. Canada or Germany?', 'Canada'], ['听说印度人去英国八成都留下了，真的吗？', '伊朗出发，加拿大还是德国？', '加拿大']]) {
-    const { conversation } = await turn(first, [IRAN], 'f1 f2'), { answer, text } = await turn(q, [], 'r_elsewhere f1', { conversation });
-    assert.equal(answer.title, REPLIES.r_elsewhere[answer.lang].title);
+test('nothing read, and the question names a route: the atlas reads it, and an earlier figure of another route is no answer', async () => {
+  // Seen with the real model on Dec 26: a question about India and the UK was answered with Iran and Canada, or with no figure.
+  for (const [q, first, other, own] of [['My professor says 85 percent of Indian researchers stay in the UK.', 'I am from Iran. Canada or Germany?', 'Canada', /United Kingdom: 42\.2%.*872 people/], ['听说印度人去英国八成都留下了，真的吗？', '伊朗出发，加拿大还是德国？', '加拿大', /英国：42\.2%.*872 人/]]) for (const said of ['r_elsewhere f1 s1', 'r_elsewhere', 'f1']) {
+    const { conversation } = await turn(first, [IRAN], 'f1 f2'), { answer, text } = await turn(q, [], said, { conversation });
+    assert.match(text, own);
+    assert.equal(text.includes(REPLIES.r_elsewhere[answer.lang].text), said !== 'f1');
+    assert.equal(answer.view.origin, 'in');
     assert.doesNotMatch(text, new RegExp(`${other}[:：] ?\\d`));
     assert.match((await turn('How many people is that for Canada?', [], 'f1', { conversation })).text, /1,687 people/);
     assert.match((await turn('How many people is that?', [], 'f1', { conversation })).text, /1,687 people/);
   }
+});
+
+test('a route is read for the visitor only where the question says who starts where', async () => {
+  const { conversation } = await turn('I am from Iran. Canada or Germany?', [IRAN], 'f1 f2');
+  for (const q of ['Someone told me 85 percent stay in the UK.', 'My friend says half of the British researchers in India stay.', 'Half of the people at the Indian Institute of Technology leave for the UK?', '有人说英国八成都留下了']) {
+    const { answer } = await turn(q, [], 'r_elsewhere f1', { conversation });
+    assert.deepEqual([answer.title, answer.view], [REPLIES.r_elsewhere[answer.lang].title, null], q);
+  }
+  assert.match((await turn('I am Iranian. Will I get a visa for Portugal?', [], 'r_none', { conversation })).text, /From Iran: Portugal|Portugal/);
+  // An earlier figure of the same place and another starting country is no answer either.
+  const other = (await turn('I am from Iran. The UK?', [to('Iran', ['United Kingdom'])], 'f1')).conversation;
+  assert.match((await turn('And how is it for Indian people in the UK?', [], 'f1', { conversation: other })).text, /872 people/);
+  for (const { cc, name } of await source.origins()) assert.deepEqual(routeIn(`I moved from ${name} to Canada, 85 percent stay?`), { origin: cc, places: ['ca'] });
+  assert.equal(routeIn('My friend says 80 percent come back from Canada to Iran.'), null);
+  assert.deepEqual((await turn('Hello from India to the UK', [], 'r_about', { conversation })).answer.view, null);
 });
 
 // ---- always there ----
