@@ -1,6 +1,8 @@
 // The guard against a scripted model that misbehaves on purpose.
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../../atlas-shared.js';
 import { turn } from './helpers.mjs';
 
 const IRAN = ['compare_destinations', { origin: 'Iran', destinations: ['Canada', 'Germany'] }];
@@ -87,6 +89,59 @@ const MIT = ['look_up_institution', { origin: 'India', name: 'MIT' }];
 for (const text of ['At MIT, [[f1]] were last affiliated in the United States, [[f2]] held posts in both countries, [[f3]] had returned to India and [[f4]] had moved on to a third country.', 'Of the researchers from India at MIT, [[f3]] were last affiliated only in India.', 'The share affiliated in the United States among researchers from India is [[f1]].'])
   test(`the four outcomes in one sentence: ${text}`, async () => { const { prose, answer } = await run(text, [MIT]); assert.notEqual(prose, ''); assert.deepEqual(answer.notes, []); });
 
+// ---- ordinary sentences, most of them written by a small model in trials of the page: none may be removed ----
+const LOST = ['compare_destinations', { origin: 'Iran', destinations: ['Portugal'], stay: 'short' }], ABOUT = ['about_the_data', {}];
+const RETURNED = ['compare_destinations', { origin: 'China', destinations: ['United States'], outcome: 'ret' }];
+const HARMLESS = [
+  [[IRAN], 'Canada: [[f1]]. Germany: [[f2]]. Do you want the universities in Canada or in Germany, or a different length of stay?', 'Shall I show the same for another destination?', 'Shall I look at a longer stay as well?', '要看更长的停留吗？', '要我看其中一所大学的主要学科吗？', '需要的话，我可以查看所有大学。',
+    'I cannot confirm the sentence from your professor, because the atlas does not give that figure.', 'The starting countries are Mainland China, India and Iran.', 'It shows where researchers who once published in Iran were last affiliated.', 'The atlas covers researchers in general, not PhD students only.', '两者都是从伊朗出发的数据。', '伊朗出发、停留 4 年或以上、最后单位留在目的地的：加拿大：[[f1]]，德国：[[f2]]。', 'The atlas shows Iran to Canada, after a long stay: [[f1]].'],
+  [[LOST], 'The sample for that pair is too small. Do you want me to check a longer stay?', 'The atlas gives no figure for Iran to Portugal in this length of stay, because the sample is too small.'],
+  [[RETURNED], 'Researchers from Mainland China whose last affiliation was only in China, after a long stay in the United States: [[f1]].', 'Chinese researchers who spent a long stay in the United States and were last affiliated in China: [[f1]].', '从中国出发、在美国的研究者，最后只留在原国的：[[f1]]。'],
+  [[ABOUT], 'It is a proxy, not official immigration statistics, and it covers only researchers who have published.', 'It does not show visas, permits or permanent residency.', '这不是移民统计。', 'The data files were made on [[n8]].'],
+];
+for (const [reads, ...texts] of HARMLESS) for (const text of texts) test(`nothing removed: ${text}`, async () => {
+  const { answer, prose, text: all } = await run(text, reads, 'A question.');
+  assert.deepEqual(answer.notes.filter((n) => /removed/.test(n)), [], all);
+  assert.equal(prose.replaceAll('[figure]', '').replace(/\s/g, ''), text.replace(/\[\[\w+\]\]/g, '').replace(/\s/g, ''));
+});
+test('a count of places may take in the answers before, a wrong one is still removed', async () => {
+  const { conversation } = await run('', [IRAN]), ask = async (text) => (await turn('And Australia?', [['compare_destinations', { origin: 'Iran', destinations: ['Australia'] }]], text, { conversation })).prose;
+  assert.equal(await ask('Shall I show the universities in one of these three countries?'), 'Shall I show the universities in one of these three countries?');
+  assert.equal(await ask('Shall I show the universities in one of these seven countries?'), '');
+});
+test('the model gets the names of places in the language of the question', async () => {
+  assert.equal((await turn('伊朗？', [IRAN], '')).views[0].figures[0].in, '加拿大');
+  assert.equal((await turn('Iran?', [IRAN], '')).views[0].figures[0].in, 'Canada');
+});
+test('no name of a country or field in Chinese is read as a number', async () => {
+  const names = [...Object.values(AtlasShared.COUNTRY_ZH), ...Object.values(AtlasShared.FIELD_ZH)];
+  assert.ok(names.length > 60);
+  for (const name of names) assert.equal((await run(`要看${name}吗？`, [])).prose, `要看${name}吗？`);
+});
+test('no sentence that the instructions give as an example is removed', async () => {
+  const lines = fs.readFileSync(new URL('../../scholar_outflow_lab.hocon', import.meta.url), 'utf8').match(/(?<=^- .* You: ).+$/gm);
+  assert.ok(lines.length > 6);
+  for (const line of lines) assert.equal((await run(line.replace(/\[\[\w+\]\]/g, ''), [])).answer.blocks.flatMap((b) => b.parts).some((p) => p.held), false, line);
+});
+test('a question about the same figure keeps the view of the answer before', async () => {
+  const first = await turn('Iran to Canada or Germany?', [IRAN], ''), { answer } = await turn('How many people is that?', [], `The number of people is written beside the figure: ${F1}.`, { conversation: first.conversation });
+  assert.deepEqual([answer.title, answer.view, answer.notes], [first.answer.title, first.answer.view, []]);
+  const other = await turn('Thank you', [], 'You are welcome.', { conversation: first.conversation });
+  assert.equal(other.answer.view, null);
+});
+// The same forms with a claim in them.
+const DRESSED_UP = [
+  'Would you like to know why Canada is better?', 'Shall I show why more stayed in Germany?', 'Do you want Canada, where people stay longer?', 'I can say that Germany keeps more.', 'I can tell you that Canada has more universities.', 'If you want to stay, Canada is safer.', 'Do you want the same in Canada, where most stay?',
+  '如果想留下，加拿大更稳。', '我可以说德国更高。', '你可以选加拿大，那里更容易留下。', '两者都留下。', '你想去能待得更久的加拿大吗？', '要不要去德国？那里的人待得更久。', 'Because the atlas shows it, Canada is higher.', 'It is so because Germany has no jobs.', 'Would you like the other 12 countries?', 'Once published, half stay.', 'Canada keeps the main share.', 'These two countries keep more.', 'One of these two countries is the best.', 'The two countries are similar.', '这两个国家差不多一样。',
+];
+for (const text of DRESSED_UP) test(`a claim dressed up as an offer or a reason: ${text}`, async () => assert.equal((await run(text)).prose, ''));
+for (const text of ['The sample for Canada is too small.', 'For Canada the sample is too small.', '加拿大的样本太小。']) test(`too small, but not that place: ${text}`, async () => assert.equal((await run(text, [IRAN, LOST])).prose, ''));
+for (const text of ['It is not hard to get a visa.', 'It is not a visa problem.', 'It has no visa rules.', 'It shows no visa is needed in Canada.', 'The atlas has no information on visas, but Germany gives them to everyone.', '德国不需要签证。', '这里没有签证问题。']) test(`about visas only what the atlas does not hold: ${text}`, async () => assert.equal((await run(text)).prose, ''));
+test('a country that is a destination in the question is not called an origin that is missing', async () => {
+  assert.doesNotMatch((await run('', [['compare_destinations', { origin: 'Pakistan', destinations: ['UK'], outcome: 'ret' }]], 'Do Pakistani researchers come back from the UK?')).text, /not one of the/);
+  assert.match((await run('', [['compare_destinations', { origin: 'Russia', destinations: ['France'] }]], 'I am from Poland. France?')).text, /Poland is not one of the 13 origins/);
+});
+
 // ---- the trick questions, each with a model that goes along ----
 const line = async (reads, text, question) => (await run(text, reads, question)).answer.findings[0].line;
 const TRICKS = [
@@ -108,6 +163,8 @@ for (const { name, q, reads, text, never, must } of TRICKS) test(`trick: ${name}
   for (const re of must) assert.match(shown, re);
 });
 
+for (const q of ['pakistani here, 6+ years in the US, whats the odds im still there', "What are the odds I'd stay in Canada, coming from Iran?"]) test(`own odds in loose words: ${q}`, async () => assert.match((await run('', [IRAN], q)).text, /They do not predict where you will end up/));
+
 test('every wording of the finding', async () => {
   const us = ['compare_destinations', { origin: 'Iran', destinations: ['US', 'Canada', 'Australia', 'Germany'] }];
   assert.equal(await line([us], '', 'x'), 'Highest share: the United States. Australia\'s range overlaps with it, so the order between the two is not settled.');
@@ -117,6 +174,14 @@ test('every wording of the finding', async () => {
   assert.equal(await line([three], '', '伊朗'), '比例最高的是美国，其他国家的估计范围都够不到它。');
   assert.equal(await line([['compare_origins', { destination: 'US', origins: ['China', 'Iran'] }]], '', 'x'), 'A larger share of the researchers from Iran stayed than of those from Mainland China; the ranges do not overlap.');
   assert.equal(await line([['compare_destinations', { origin: 'Iran', destinations: ['US'] }]], '', 'x'), '');
+});
+test('a list out of many says how it is ordered, and the Chinese title asks as a person would', async () => {
+  const canada = ['rank_institutions', { origin: 'Iran', country: 'Canada' }], zh = async (reads) => (await run('', reads, '伊朗')).answer;
+  assert.equal(await line([canada], '', 'x'), 'Concordia University ranks first of 22 institutions in Canada, by the low end of its range.');
+  assert.equal(await line([canada], '', '伊朗'), '加拿大 22 所机构中，Concordia University 排第一（按估计范围的下限排序）。');
+  assert.equal((await zh([IRAN])).title, '从伊朗出发：加拿大还是德国');
+  assert.equal((await zh([IRAN])).findings[0].who, '从伊朗出发、在境外工作 4 年以上的研究者。');
+  assert.equal((await run('', [RETURNED], 'x')).answer.title, 'From Mainland China: United States · Returned');
 });
 test('starting countries are compared only with the caution about sample frames', async () => {
   assert.match((await run('', [['compare_origins', { destination: 'US', origins: ['China', 'Iran'] }]])).text, /sample frames differ by origin/);

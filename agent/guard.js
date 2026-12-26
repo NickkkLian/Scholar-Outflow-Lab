@@ -10,6 +10,7 @@
 // The page calls it once, when the turn has ended; until then the reader sees only that the assistant is reading.
 import '../atlas-shared.js';
 import { heldBack } from './claims.js';
+import { countriesIn } from './places.js';
 const { countryIn } = globalThis.AtlasShared;
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
@@ -58,23 +59,35 @@ export function readsAsQuantity(sentence) {
 
 // ---- What the data says nothing about. The code answers these itself (say.js). ----
 const VISA = /\bvisas?\b|\bgreen ?cards?\b|\bpermanent residen(?:ce|cy|ts?)\b|\b(?:work|residen(?:ce|cy)) permits?\b|\bimmigra(?:tion|nts?)\b|\bcitizenship\b|\bnaturali[sz]ation\b|\bh-?1b\b|\basylum\b|签证|簽證|绿卡|綠卡|永居|永久居留|工签|居留权|移民|入籍|国籍/i;
-const ASKS_OWN_ODDS = /\b(?:my|our)\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\b(?:will|can|could|would|do|am) I\b[^.?!]{0,40}\b(?:stay|remain|settle|get|obtain|likely|chance)\b|\bhow likely (?:am|is it (?:that|for))\b|\bchances? (?:of|for|that) (?:me|my|I)\b|我(?:自己|个人)?的?(?:留下的?)?(?:机会|概率|几率|机率|可能性|胜算)|我[^。？?!！]{0,30}(?:概率|几率|机率|胜算|可能性有多|机会有多)|我(?:能不能|能否|会不会|有多大|有没有|可以|能)[^。？?!！]{0,12}(?:留|拿|待|获|机会|可能)/i;
+const ASKS_OWN_ODDS = /\b(?:my|our)\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\b(?:will|can|could|would|do|am) I\b[^.?!]{0,40}\b(?:stay|remain|settle|get|obtain|likely|chance)\b|\bhow likely (?:am|is it (?:that|for))\b|\bchances? (?:of|for|that) (?:me|my|I)\b|\b(?:chances?|odds|probability|likelihood)\b(?: that| of)? (?:im|i|i'(?:m|d|ll|ve))\b|我(?:自己|个人)?的?(?:留下的?)?(?:机会|概率|几率|机率|可能性|胜算)|我[^。？?!！]{0,30}(?:概率|几率|机率|胜算|可能性有多|机会有多)|我(?:能不能|能否|会不会|有多大|有没有|可以|能)[^。？?!！]{0,12}(?:留|拿|待|获|机会|可能)/i;
 const TELLS_OWN_ODDS = /\byour\s+(?:\w+\s+){0,2}(?:chances?|odds|probability|likelihood)\b|\byou(?:'ll| will| would| are likely to| have an? \w+ (?:chance|probability))\b[^.?!]{0,30}\b(?:stay|remain|settle|return)\b|\byou have an? (?:\w+ ){0,2}(?:chance|probability|likelihood)\b|你(?:的|有)?[^。？?!！]{0,8}(?:机会|概率|几率|可能性)|你(?:会|将|很可能)[^。？?!！]{0,8}(?:留下|留在|回国)/i;
 // "This is not visa data" is true and the code says it better; it does not call for a second notice.
 const DISCLAIMS = /\b(?:not|no|nor|never|nothing|neither|cannot)\b|n't\b|[不没無无非]/i;
-export const topicsOf = (question) => [VISA.test(question) && 'visa', ASKS_OWN_ODDS.test(question) && 'personal'].filter(Boolean);
+// What the atlas does not hold, said as that and nothing else. Shown unless the code says it already.
+const ABOUT = '(?:visa|immigration|migration|residen\\w+|citizenship)', KIND = '(?:statistics?|data|records?|information|figures?)';
+const LIMIT = new RegExp([
+  `\\b(?:is|are)(?: not|n't| no) (?:an? |the )?(?:\\w+ ){0,3}${ABOUT}(?:,? (?:or|and) \\w+)* ${KIND}\\b`, `, not (?:an? )?(?:\\w+ ){0,2}${ABOUT}(?:,? (?:or|and) \\w+)* ${KIND}\\b`,
+  "\\b(?:atlas|data|site|page|figures|records|it|they|these) (?:does not|doesn't|do not|don't|cannot|can't) (?:show|say|cover|include|contain|hold|tell|know|track|record|count|predict)\\b",
+  `\\b(?:atlas|data|site|page|it) (?:has|holds|gives|contains|says|shows|knows) (?:no|nothing)(?: ${KIND})? (?:on|about|of)\\b`,
+  '(?:不是|并非)[^。，]{0,6}(?:签证|移民|居留)[^。，]{0,6}(?:统计|数据|记录|资料)', '(?:图集|数据|网站|本站|它|这里|这些)[^。，]{0,6}(?:不包括|不包含|不涉及|不统计|不显示|不记录|不能说明|没有(?:关于|收录|记录))',
+].join('|'), 'i');
+const AND_MORE = /\b(?:but|however|although|though|unless|except|need|requires?)\b|但|不过|除非|需要/i;
+// "Is this immigration statistics?" asks what the data is, not for a visa.
+const ASKS_KIND = new RegExp(`\\b(?:is|are) (?:it|this|these|that)\\b[^.?!]{0,30}?\\b${ABOUT} (?:stats|${KIND})|(?:是|算)[^。？?!！]{0,6}(?:签证|移民|居留)[^。？?!！]{0,4}(?:统计|数据)`, 'i');
+export const topicsOf = (question) => [VISA.test(question.replace(ASKS_KIND, ' ')) && 'visa', ASKS_OWN_ODDS.test(question) && 'personal'].filter(Boolean);
 
 // ---- What may stay: expressions with a number in them that are no claim about the data. ----
 const YEAR_BEFORE = /(?:\b(?:in|since|from|by|until|till|before|after|through|during|between|and|to|early|late|mid|circa|january|february|march|april|may|june|july|august|september|october|november|december)[\s,-]*|[在从到至自于截止,，(（–-]\s*)$/i;
 const YEAR_AFTER = /^(?:\s*年|\s*(?:$|[.,;:!?)）。，；：！？、–-](?!\d)|(?:and|or|to|the|are|were|is|was|have|had|has|onwards?|as|when|so|because|but|at|for|with|until|through|who|which|that|they)\b))/i;
 const IDIOMS = [
   /第三国家?|两国任职|两国|两者|两地|两边|两端|四种(?:去向|结果|归宿)|百分比/g,
-  /一些|一个(?!人|百|半|研究者|学者)|一样|一起|一致|一般|一定|一直|一下|另一(?:方面)?|一方面|一种|同一|唯一|一旦|统一|进一步|万一|一项|这一|某一|每一|任一|单一|之一|一点(?!\d)|一并|一律|一同|一向|一概|一次|一类|一段|一端|一组|一句|一边|其一|不一|十分|千万(?:别|不)|半导体|第[一二三](?=[,，、：:])/g,
+  /大陆|陆续/g,
+  /一些|一个(?!人|百|半|研究者|学者)|(?:其中|哪|另|某|任)一[所国家]|一所(?=大学|机构|学校)|一样|一起|一致|一般|一定|一直|一下|另一(?:方面)?|一方面|一种|同一|唯一|一旦|统一|进一步|万一|一项|这一|某一|每一|任一|单一|之一|一点(?!\d)|一并|一律|一同|一向|一概|一次|一类|一段|一端|一组|一句|一边|其一|不一|十分|千万(?:别|不)|半导体|第[一二三](?=[,，、：:])/g,
   /\b(?:third|second|first)[- ](?:country|countries|language|author|degree|postdoc)\b/gi, /(?<=^\s*)(?:second|third|fourth|fifth)(?=,)/gi, /\bfour (?:outcomes|final affiliations)\b/gi,
   /\b95 ?% ?(?:confidence )?(?:intervals?|ranges?|CI)\b|95 ?% ?(?:的)?(?:置信)?区间/gi, /\bone(?=\s+(?:of|or|another|country|side|caution|thing|figure|more thing)\b(?! every))|\b(?:no|each|which|every|another|this|that|the) one\b(?! in)/gi,
-  /\bmostly visiting\b/gi,
+  /\bmostly visiting\b/gi, /\bonce(?= (?:published|worked|started)\b)/gi,
 ];
-const TOO_SMALL = /\b(?:the |this )?(?:samples?|groups?) (?:is|are|was|were) too small(?: for a (?:rate|figure))?\b|\b(?:too few|not enough) (?:people|researchers)(?: in the sample)?(?: for a (?:rate|figure))?\b|样本(?:人数)?(?:太|过)(?:少|小)|人数(?:太|过)少/gi;
+const TOO_SMALL = /\b(?:the |this |that )?(?:samples?|groups?)(?: (?:for|of|from|in|to|at|that|this|the|pair|route|researchers|combination|\p{Lu}\p{L}+)){0,9} (?:is|are|was|were) too small(?: for a (?:rate|figure))?(?!\p{L})|\b(?:too few|not enough) (?:people|researchers)(?: in the sample)?(?: for a (?:rate|figure))?\b|样本(?:人数|数|量)?(?:太|过)(?:少|小)|样本(?:人数|数|量)?(?:不足|不够)|人数(?:太|过)少/giu;
 const ONE_AS_CLAIM = new RegExp(`(?:只有|仅有?|不到|不足|超过|多达|大?约|近)一|一[个位名](?:${PEOPLE_ZH})|\\b(?:only|just|exactly|about|around|nearly|almost|over|under|than|least) one\\b`, 'i');
 
 const COUNTED = {
@@ -82,7 +95,8 @@ const COUNTED = {
   institutions: 'institutions?|universities|university|institutes?|机构|高校|大学|学校|研究所', fields: 'fields?|disciplines?|学科', figures: 'figures|rates|ranges|results|数字|结果|区间', outcomes: 'outcomes|去向|归宿', stays: 'lengths of stay|停留时长',
 };
 
-// The numbers of things (not of people) that are true of what the ledger handed out in this turn.
+// The numbers of things (not of people) that are true of what the ledger handed out in this turn, and for places
+// ("one of these three countries") in the whole conversation.
 function trueCounts(ledger, atlas) {
   const sets = { origins: new Set(), destinations: new Set(), institutions: new Set(), fields: new Set() }, counts = Object.fromEntries(Object.keys(COUNTED).map((k) => [k, new Set()]));
   let figures = 0;
@@ -91,6 +105,9 @@ function trueCounts(ledger, atlas) {
     for (const c of reading.counts) counts[c.unit]?.add(c.value);
   }
   for (const [k, set] of Object.entries(sets)) counts[k].add(set.size);
+  const places = [...ledger.entries.values()].filter((e) => e.type === 'rate').map((e) => e.place);
+  counts.destinations.add(new Set(places.map((p) => p.cc)).size);
+  counts.institutions.add(new Set(places.map((p) => p.institution).filter(Boolean)).size);
   counts.origins.add(atlas.origins); counts.figures.add(figures); counts.outcomes.add(4); counts.stays.add(4);
   counts.countries = new Set([...counts.origins, ...counts.destinations]);
   return counts;
@@ -132,17 +149,20 @@ export function guard(raw, { ledger, question = '', atlas }) {
   const known = (...list) => list.filter(Boolean).every((n) => years.has(toNumber(n)));
   keep(new RegExp(`(?<![\\w.,])(?:[≥>]\\s*)?(${NUM})(?:\\s*(?:-|–|—|to|or|and)\\s*(${NUM}))?\\s*(?:\\+|or (?:more|longer|fewer|less))?[\\s-]*(?:full |calendar |consecutive )?(?:years?|yrs?)\\b`, 'gi'), (_, a, b) => known(a, b));
   keep(new RegExp(`(?<![\\w.,])(?:[≥>]\\s*)?(${NUM})\\s*(?:\\+|or (?:more|longer)\\b)(?=\\s*(?:$|[),;:。，；）]|\\.(?!\\d)))`, 'gim'), (_, a) => known(a));
-  keep(new RegExp(`(?<![\\d.,])(?:[≥>]\\s*)?(${NUM_ZH})(?:\\s*(?:-|–|—|~|到|至)\\s*(${NUM_ZH}))?\\s*(?:年|个年头)(?:及?以上|以内)?`, 'g'), (_, a, b) => known(a, b));
+  keep(new RegExp(`(?<![\\d.,])(?:[≥>]\\s*)?(${NUM_ZH})(?:\\s*(?:-|–|—|~|到|至)\\s*(${NUM_ZH}))?\\s*(?:年|个年头)(?:[及或]?以上|以内)?`, 'g'), (_, a, b) => known(a, b));
   // Counts of origins, destinations, institutions and fields, if they are true of this turn's readings.
   const counts = trueCounts(ledger, atlas);
   for (const [unit, noun] of Object.entries(COUNTED)) {
-    keep(new RegExp(`(?<![\\w.,])(${NUM})\\s+(?:(?:different|covered|listed|other|top|starting|origin|home|destination|leading|best)\\s+){0,2}(?:${noun})(?!\\w)`, 'gi'), (_, n) => counts[unit].has(toNumber(n)));
-    keep(new RegExp(`(?<![\\d.,])(${NUM_ZH})\\s*(?:个|所|种|家|组)?\\s*(?:${noun})`, 'g'), (_, n) => counts[unit].has(toNumber(n)));
+    keep(new RegExp(`(?<![\\w.,])(${NUM})\\s+(?:(?:different|covered|listed|other|top|starting|origin|home|destination|leading|best)\\s+){0,2}(?:${noun})(?!\\w)`, 'gi'), (_, n) => counts[unit].has(toNumber(n)), true);
+    keep(new RegExp(`(?<![\\d.,])(${NUM_ZH})\\s*(?:个|所|种|家|组)?\\s*(?:${noun})`, 'g'), (_, n) => counts[unit].has(toNumber(n)), true);
   }
   keep(new RegExp(`\\b(?:the|these|those|all|between|other)\\s+(${NUM})\\b(?![\\s-]*(?:third|quarter|fift|tent|hundred|thousand|million|per ?cent|%|in\\b|out\\b|times|fold|point|\\d|${PEOPLE}))`, 'gi'), (_, n) => toNumber(n) > 1 && Object.values(counts).some((set) => set.has(toNumber(n))));
   if (!claimsOne) for (const re of IDIOMS) keep(re, undefined, true);
   // True when the code refused a figure for that reason.
-  if (ledger.turn.some((t) => t.reading.refusals.some((r) => r.reason === 'sample_too_small' || r.reason === 'nothing_above_minimum'))) keep(TOO_SMALL);
+  const small = ledger.turn.flatMap((t) => t.reading.refusals).filter((r) => r.reason === 'sample_too_small' || r.reason === 'nothing_above_minimum');
+  const refused = new Set(small.flatMap((r) => [r.place, r.origin, ...(r.origins || [])]).filter(Boolean).map((p) => p.cc));
+  const sentenceAt = (all, at) => all.slice(all.slice(0, at).search(/[^.!?。！？\n]*$/), at) + /^[^.!?。！？\n]*/.exec(all.slice(at))[0];
+  if (small.length) keep(TOO_SMALL, (...m) => countriesIn(restore(sentenceAt(m.at(-1), m.at(-2)))).every((c) => refused.has(c.cc)));
 
   // 3. Sentence by sentence. A line is a paragraph or a list item.
   const blocks = [], keptLines = [];
@@ -156,7 +176,8 @@ export function guard(raw, { ledger, question = '', atlas }) {
     let bits = [];                            // what is shown: text, ids, and a mark where a sentence was left out
     const kept = body.split(/(?<=[。！？；!?])|(?<=(?<!\b(?:\p{Lu}|St|vs|e\.g|i\.e|approx|etc|No|Dr|cf))\.)(?=\s)/u).filter((sentence) => {
       const words = restore(sentence, () => ' '), ids = idsIn(sentence);
-      const topic = VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null;
+      const limit = LIMIT.test(words) && !AND_MORE.test(words) && !countriesIn(words).length && !ids.length && !topicsOf(question).length;
+      const topic = limit ? null : VISA.test(words) ? 'visa' : TELLS_OWN_ODDS.test(words) ? 'personal' : null;
       const quantity = !ids.every((m) => m.known) || readsAsQuantity(sentence);
       const claim = !topic && !quantity && heldBack(bare(sentence), ids.map((m) => ledger.entries.get(m.id)));
       const good = !topic && !quantity && !claim;
