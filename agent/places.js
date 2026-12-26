@@ -68,7 +68,7 @@ export function institutionsNamed(institutions, text) {
   return pick((x) => key.split(' ').every((w) => x.name.split(' ').includes(w)));
 }
 
-// Where a text names a country, in either language: [{cc, at}]. "US" and "UK" only in capitals.
+// Where a text names a country, in either language: [{cc, at, to}]. "US" and "UK" only in capitals.
 const pattern = (names) => names.sort((a, b) => b.length - a.length).map((n) => n.replace(/ /g, '[\\s-]+')).join('|');
 const LATIN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern([...NAMES.keys()].filter((n) => !/\p{Script=Han}/u.test(n) && n.length > 3))})(?![\\p{L}\\p{N}])`, 'gu');
 const HAN = new RegExp(pattern([...NAMES.keys()].filter((n) => /\p{Script=Han}/u.test(n))), 'gu');
@@ -76,5 +76,5 @@ const SHORT = /(?<![\p{L}\p{N}])(?:U\.?S\.?A?|U\.?K\.?|UAE)(?![\p{L}\p{N}])/gu;
 export function countriesIn(text) {
   const flat = String(text).toLowerCase().replace(/[ıİ]/g, 'i').split('').map((c) => c.normalize('NFKD')[0]).join('');   // same length as the text
   const found = [...flat.matchAll(LATIN), ...String(text).matchAll(HAN), ...String(text).matchAll(SHORT)];
-  return found.map((m) => ({ cc: NAMES.get(plain(m[0]).replace(/ /g, m[0].includes('.') ? '' : ' ')), at: m.index })).filter((m) => m.cc).sort((a, b) => a.at - b.at);
+  return found.map((m) => ({ cc: NAMES.get(plain(m[0]).replace(/ /g, m[0].includes('.') ? '' : ' ')), at: m.index, to: m.index + m[0].length })).filter((m) => m.cc).sort((a, b) => a.at - b.at);
 }

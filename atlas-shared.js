@@ -30,14 +30,21 @@ const CAVEAT_EN = [
   ['学科取自作者最高频 topic','Field labels come from each author\'s most frequent OpenAlex topic and are coarse — much of computer science lands under "Engineering", so the CS slice under-covers institutions; a classification artifact, not a data gap'],
   ['绝对值会随口径漂移','Absolute values drift with sampling choices — only compare institutions/countries against each other'],
 ];
-// ISO code -> the Chinese name the 中文 mode shows. A code not listed here shows as the upper-case code, as it
-// did when the data files stored Chinese (compute.py had no Chinese name for it either).
+// ISO code -> the Chinese name the 中文 mode shows, for every country in the data files. A code not listed here
+// shows as the upper-case code.
 const COUNTRY_ZH = {
   us:'美国',gb:'英国',ca:'加拿大',au:'澳大利亚',de:'德国',fr:'法国',jp:'日本',sg:'新加坡',hk:'中国香港',tw:'中国台湾',mo:'中国澳门',kr:'韩国',
   nl:'荷兰',ch:'瑞士',se:'瑞典',it:'意大利',es:'西班牙',be:'比利时',dk:'丹麦',no:'挪威',fi:'芬兰',at:'奥地利',ie:'爱尔兰',nz:'新西兰',
   il:'以色列',ru:'俄罗斯',in:'印度',br:'巴西',za:'南非',pt:'葡萄牙',pl:'波兰',cz:'捷克',sa:'沙特',ae:'阿联酋',my:'马来西亚',th:'泰国',
   cn:'中国大陆',ir:'伊朗',tr:'土耳其',mx:'墨西哥',gr:'希腊',hu:'匈牙利',cl:'智利',ar:'阿根廷',vn:'越南',id:'印尼',ph:'菲律宾',pk:'巴基斯坦',
-  eg:'埃及',ng:'尼日利亚'
+  eg:'埃及',ng:'尼日利亚',
+  ag:'安提瓜和巴布达',am:'亚美尼亚',az:'阿塞拜疆',ba:'波斯尼亚和黑塞哥维那',bd:'孟加拉国',bg:'保加利亚',bj:'贝宁',bl:'圣巴泰勒米',by:'白俄罗斯',
+  cm:'喀麦隆',co:'哥伦比亚',cr:'哥斯达黎加',cu:'古巴',cy:'塞浦路斯',dz:'阿尔及利亚',ec:'厄瓜多尔',ee:'爱沙尼亚',et:'埃塞俄比亚',gh:'加纳',
+  gt:'危地马拉',hr:'克罗地亚',io:'英属印度洋领地',iq:'伊拉克',jo:'约旦',ke:'肯尼亚',kh:'柬埔寨',kw:'科威特',kz:'哈萨克斯坦',lb:'黎巴嫩',
+  lk:'斯里兰卡',lt:'立陶宛',lv:'拉脱维亚',ly:'利比亚',ma:'摩洛哥',mk:'北马其顿',mn:'蒙古',mu:'毛里求斯',mz:'莫桑比克',np:'尼泊尔',om:'阿曼',
+  pe:'秘鲁',pr:'波多黎各',py:'巴拉圭',qa:'卡塔尔',ro:'罗马尼亚',rs:'塞尔维亚',sd:'苏丹',si:'斯洛文尼亚',sk:'斯洛伐克',so:'索马里',
+  st:'圣多美和普林西比',sv:'萨尔瓦多',tj:'塔吉克斯坦',tn:'突尼斯',tz:'坦桑尼亚',ua:'乌克兰',ug:'乌干达',uy:'乌拉圭',uz:'乌兹别克斯坦',
+  ve:'委内瑞拉',vg:'英属维尔京群岛',zw:'津巴布韦'
 };
 let dnEN = null; try { dnEN = new Intl.DisplayNames(['en'], {type:'region'}); } catch(e){}
 

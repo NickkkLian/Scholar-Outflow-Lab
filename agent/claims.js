@@ -10,7 +10,7 @@ const COMPARES = new RegExp([
   '\\b(?:higher|highest|lower|lowest|more|most|less|least|fewer|fewest|greater|greatest|larger|largest|smaller|smallest|bigger|biggest|better|best|worse|worst|stronger|strongest|weaker|weakest|longer|longest|easier|harder|likelier)\\b',
   '\\b(?:above|below|ahead|behind|beats?|beaten|leads?|leading|led|tops?|topped|trails?|trailing|lags?|wins?|loses?|exceeds?|exceeded|surpass\\w*|out(?:rank|perform|pace|strip|number|do|weigh)\\w*|overtak\\w+|(?:come|comes|came|rank|ranks|ranked|is|are) (?:first|last)|(?:first|last) place|runner-up|prefer\\w*|over (?=\\p{Lu}))\\b',
   '\\b(?:differ\\w*|gaps?|similar\\w*|same|equal\\w*|comparable|alike|identical|overlap\\w*|apart|distinguish\\w*|tied?|versus|vs|compared|contrast|unlike|whereas|clear\\w*|significant\\w*|marked\\w*|notabl\\w+|slight\\w*|substantial\\w*|considerabl\\w+|even)\\b',
-  '更|最(?!后|近)|比(?!例|如|率|较|利时)|高于|低于|多于|少于|大于|小于|超过|胜过|不如|不及|领先|落后|优于|差别|差距|差异|不同|区别|相近|相同|相似|一样|类似|接近|重叠|明显|显著|稍|略|远远',
+  '更|最(?!后|近)|比(?!例|如|率|较)|高于|低于|多于|少于|大于|小于|超过|胜过|不如|不及|领先|落后|优于|差别|差距|差异|不同|区别|相近|相同|相似|一样|类似|接近|重叠|明显|显著|稍|略|远远',
 ].join('|'), 'iu');
 const GRADES = new RegExp([
   '\\b(?:high|low|strong\\w*|weak\\w*|large\\w*|small|big|good|well|poor\\w*|great|bad\\w*|many|much|few|several|rare\\w*|seldom|hardly|often|frequent\\w*|usual\\w*|typical\\w*|general\\w*|common\\w*|main(?:ly)?|largely|likely|unlikely|tend\\w*|popular|attractive|safe\\w*|easy|easily|difficult|hard|always|never|only a|all|none|every)\\b',
@@ -50,7 +50,9 @@ const WHY_NO_ANSWER = /\bbecause (?:the |this )?(?:atlas|data|page|site) (?:does
 export function heldBack(words, figures) {
   const countries = countriesIn(words), acts = words.replace(STAY_AS_TIME, (m) => ' '.repeat(m.length)), said = Object.keys(OUTCOME_WORDS).filter((o) => OUTCOME_WORDS[o].test(acts));
   const aboutData = figures.length || countries.length || said.length || ABOUT_FIGURES.test(words);
-  const judged = figures.length ? words : words.replace(WHY_NO_ANSWER, ' ').replace(OFFERS.test(words) ? IN_OFFERS : /(?!)/g, ' ');
+  // A country's own name compares nothing: 比 in 哥伦比亚, 多 in 厄瓜多尔, "great" in Great Britain.
+  const unnamed = countries.reduce((s, c) => s.slice(0, c.at) + (/\p{Script=Han}/u.test(s[c.at]) ? '某' : 'x').repeat(c.to - c.at) + s.slice(c.to), words);
+  const judged = figures.length ? unnamed : unnamed.replace(WHY_NO_ANSWER, ' ').replace(OFFERS.test(words) ? IN_OFFERS : /(?!)/g, ' ');
   // What the atlas covers is no statement about the figures, as long as it names no country and no outcome.
   const scope = !figures.length && !countries.length && !said.length && ABOUT_THE_ATLAS.test(words);
   if (aboutData && [COMPARES, ...(scope ? [] : [GRADES, EXPLAINS])].some((re) => re.test(judged))) return 'claim';

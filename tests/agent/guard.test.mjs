@@ -118,6 +118,10 @@ test('no name of a country or field in Chinese is read as a number', async () =>
   assert.ok(names.length > 60);
   for (const name of names) assert.equal((await run(`要看${name}吗？`, [])).prose, `要看${name}吗？`);
 });
+test('a comparison with such a country in it is still removed', async () => {
+  for (const text of ['加拿大比哥伦比亚高。', '加拿大比利比亚留下的人多。', '厄瓜多尔留下的更多。', '哥伦比亚比加拿大稳。', '埃塞俄比亚很高。', 'Great Britain is better than Canada.']) assert.equal((await run(text)).prose, '', text);
+  assert.equal((await run('Shall I show Great Britain?', [])).prose, 'Shall I show Great Britain?');
+});
 test('no sentence that the instructions give as an example is removed', async () => {
   const lines = fs.readFileSync(new URL('../../scholar_outflow_lab.hocon', import.meta.url), 'utf8').match(/(?<=^- .* You: ).+$/gm);
   assert.ok(lines.length > 6);
