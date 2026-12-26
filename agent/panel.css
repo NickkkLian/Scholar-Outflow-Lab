@@ -1,0 +1,26 @@
+/* The question box and its answers. Plain on purpose: it uses the page's own tokens, buttons and boxes. */
+.assistant { margin:0 0 var(--space-6); padding:var(--space-5); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow-1); }
+.assistant h2 { font:700 var(--text-lg)/1.2 var(--display); }
+.assistant p,.assistant li,.assistant blockquote { max-width:84ch; }
+.assistant-row { display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-3); margin-top:var(--space-4); }
+.assistant-row > input { flex:1 1 calc(320 * var(--suite-px, 1px)); }
+.assistant-row label:not(.sr-only) { display:grid; gap:var(--space-1); font-size:var(--text-sm); }
+.assistant input { min-width:0; height:var(--control-h); padding:0 var(--space-3); border:1px solid var(--border-strong); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); font:inherit; }
+.assistant .btn-primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.assistant a.btn { text-decoration:none; }
+.assistant [aria-disabled=true] { opacity:.6; }
+.assistant-examples,.assistant-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-top:var(--space-3); }
+.assistant-examples .btn-sm { height:auto; min-height:calc(32 * var(--suite-px, 1px)); padding-block:var(--space-1); text-align:left; white-space:normal; }
+.assistant-answer { margin-top:var(--space-5); padding-top:var(--space-4); border-top:1px solid var(--border); }
+.assistant-answer h3 { font:700 var(--text-md)/1.4 var(--body); }
+.assistant-answer > * + * { margin-top:var(--space-3); }
+.assistant-answer ul { display:grid; gap:var(--space-2); padding-left:var(--space-5); }
+.assistant-figure { color:var(--accent); text-decoration:none; }
+.assistant-figure span { color:var(--text-2); font-size:var(--text-sm); }
+a.assistant-figure:hover span { text-decoration:underline; }
+.assistant-partner { margin:0; padding-left:var(--space-4); border-left:3px solid var(--border-strong); }
+.assistant blockquote { margin:var(--space-2) 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.assistant-earlier,.assistant-setup { margin-top:var(--space-4); }
+/* the destinations an answer's link names, in the Destinations view */
+.c-card[aria-current] { outline:2px solid var(--accent); }
+@media(max-width:700px) { .assistant { padding:var(--space-4); margin-bottom:var(--space-5); } .assistant-row label:not(.sr-only) { flex:1 1 100%; } }

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "scholar_outflow_lab",
+      "front_man": "atlas_guide",
+      "aliases": [
+        "scholar_outflow_lab",
+        "atlas_guide"
+      ],
+      "url": "scholar_outflow_lab"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

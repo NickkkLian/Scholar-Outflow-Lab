@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "scholar_outflow_lab"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

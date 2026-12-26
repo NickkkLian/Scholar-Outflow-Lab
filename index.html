@@ -280,6 +280,7 @@ table.data th.num button{justify-content:flex-end;width:100%}
 /* ===== end of family layer v3.1 ===== */
 </style>
 <link rel="stylesheet" href="atlas.css?v=3.2.2">
+<link rel="stylesheet" href="agent/panel.css">
 <link rel="stylesheet" href="scale.css"></head>
 <body>
 
@@ -296,6 +297,7 @@ table.data th.num button{justify-content:flex-end;width:100%}
 
 <main class="wrap" id="main" tabindex="-1">
   <h1 class="view-h" id="view-h" hidden></h1>
+  <section class="assistant" id="assistant" hidden aria-labelledby="assistant-title"></section>
   <section class="finding atlas" id="finding" hidden aria-labelledby="finding-h">
     <div class="atlas-title"><h1 id="finding-h"></h1><p class="lede" id="finding-lede"></p><span class="badge" id="finding-eyebrow"></span></div>
 <div class="map" aria-label="Researcher origin map"><div id="world-map"></div><svg class="routes" viewBox="0 0 1000 420" aria-hidden="true"><defs><linearGradient id="arc"><stop offset="0" stop-color="var(--accent)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent)"/></linearGradient><clipPath id="route-reveal"><rect class="arc-reveal" width="1000" height="420"/></clipPath></defs><g clip-path="url(#route-reveal)"><path data-origin="ir" d="M648 154Q440 10 222 130"/><path data-origin="in" d="M717 182Q450 -10 222 130"/><path data-origin="cn" d="M789 145Q490 -50 222 130"/><path data-origin="br" d="M358 275Q250 260 222 130"/><circle cx="222" cy="130" r="6"/></g></svg><span class="destination-label">United States</span><button class="origin-label iran" data-origin="ir">Iran 74.5%</button><button class="origin-label india" data-origin="in">India 52.4%</button><button class="origin-label china" data-origin="cn">China 67.8%</button><button class="origin-label brazil" data-origin="br">Brazil 60.7%</button></div>
@@ -1793,5 +1795,6 @@ const openOnKey = e => { if(e.key !== 'Enter' && e.key !== ' ') return; const el
 document.getElementById('inst-body').addEventListener('keydown', openOnKey);
 document.getElementById('match-list').addEventListener('keydown', openOnKey);
 </script>
+<script type="module" src="agent/panel.js"></script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+{
+  "brand": "Scholar Outflow Lab",
+  "networks": [
+    {
+      "name": "scholar_outflow_lab",
+      "front_man": "atlas_guide",
+      "hocon": "./scholar_outflow_lab.network.json",
+      "description": "Where researchers from 13 starting countries were last affiliated after working abroad: compare destinations or starting countries, look up a university, rank institutions, each rate with its sample size and range.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "I started in Iran. Where do researchers stay longest: Canada, Germany or the US?",
+        "Which starting countries have the highest stay rates in the UK?",
+        "Which universities in Canada keep researchers from China in Engineering?",
+        "What happened to researchers from India who worked at MIT?",
+        "What does \"stayed\" mean, and what is this data not?",
+        "我在中国起步，想去加拿大读博，哪些大学留下的人更多？"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://opportunity-compass.github.io"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner site in allowed_peers, after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "scholar_outflow_lab",
+    "front_man": "atlas_guide",
+    "available": false,
+    "reason": "This is a static site; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#20686f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "scholar_outflow_lab",
+        "front_man": "atlas_guide",
+        "aliases": [
+          "scholar_outflow_lab",
+          "atlas_guide"
+        ],
+        "url": "scholar_outflow_lab"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./agent/site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "compare_destinations",
+      "compare_origins",
+      "look_up_institution",
+      "rank_institutions",
+      "about_the_data"
+    ]
+  }
+}
