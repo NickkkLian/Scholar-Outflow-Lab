@@ -48,6 +48,9 @@ export function createReadings({ load, origins }) {
     };
   };
   const originIn = (data) => ({ cc: data.meta.origin, name: data.meta.origin_name });
+  // A figure about the data goes with whose it is: the starting country and the length of stay it was counted for. Its
+  // sentence (say.js) needs no headline to be true.
+  const passage = (data, stay, unit, value, extra) => ({ unit, value, origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra });
   const refuse = (reason, extra = {}) => ({ figures: [], refusals: [{ reason, ...extra }], link: null });
   const originOf = async (text) => {
     const cc = countryCode(text);
@@ -72,7 +75,7 @@ export function createReadings({ load, origins }) {
     const figures = (destinations.length ? picked : qualifying)
       .map((c) => figure(data, c.strata[stay], stay, outcome, { place: placeOf(c), link: link('compare', { dest: c.cc, stratum: unlessDefault(stay) }) }))
       .sort(destinations.length ? byRate : byCautious).slice(0, limit);
-    return { figures, order: destinations.length ? 'rate' : 'cautious', total: qualifying.length, passages: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length || named.length ? href : null, view: { kind: 'dest', of: [...new Set(named)], outcome } };
+    return { figures, order: destinations.length ? 'rate' : 'cautious', total: qualifying.length, passages: [passage(data, stay, 'destinations', qualifying.length)], refusals, link: figures.length || named.length ? href : null, view: { kind: 'dest', of: [...new Set(named)], outcome } };
   }
 
   async function compareOrigins({ destination, origins: asked = [], stay = 'long', outcome = 'stay' }) {
@@ -112,8 +115,8 @@ export function createReadings({ load, origins }) {
     return {
       figures: [...OUTCOMES.map((o) => figure(data, record, stay, o, { place, link: href })),
         ...fields.map((f) => figure(data, f, stay, 'stay', { place, field: f.field, link: href }))],
-      passages: [{ unit: 'tier', value: it.tier, institution: it.name, origin: who }, { unit: 'rank', value: it.rank, institution: it.name, origin: who }],
-      refusals: fields.length ? [] : [{ reason: 'no_field_sample', place }], link: href, view: { kind: 'at', of: [it.name] },
+      passages: [['tier', it.tier], ['rank', it.rank]].map(([unit, value]) => passage(data, data.meta.default_stratum, unit, value, { institution: it.name })),
+      refusals: fields.length ? [] : [{ reason: 'no_field_sample', place, origin: who, stay: { key: stay, ...data.meta.strata[stay] } }], link: href, view: { kind: 'at', of: [it.name] },
     };
   }
 
@@ -124,17 +127,17 @@ export function createReadings({ load, origins }) {
     const cc = country && countryCode(country), label = field && fieldLabel(field);
     if (field && !label) return refuse('field_unknown', { asked: { text: field }, origin: who });
     const here = data.institutions.filter((it) => (!country || it.cc === cc) && (!kind || (it.kind || 'edu') === kind));
-    if (country && !here.length) return refuse('no_institution_in_country', { asked: cc ? { cc } : { text: country }, origin: who, floor });
+    if (country && !here.length) return refuse('no_institution_in_country', { asked: cc ? { cc } : { text: country }, origin: who, floor, kind });
     // With a field, that field's own record in the same length of stay; the files carry a field only above its own minimum.
     const rows = here.map((it) => ({ it, record: label ? (it.fields?.[stay] || []).find((f) => f.field === label) : it.strata[stay] }))
       .filter(({ record }) => record && (label || record.n >= floor));
-    if (!rows.length) return refuse('nothing_above_minimum', { origin: who, place: cc ? { cc, name: here[0].country } : null, field: label || null });
+    if (!rows.length) return refuse('nothing_above_minimum', { origin: who, place: cc ? { cc, name: here[0].country } : null, field: label || null, kind, stay: { key: stay, ...data.meta.strata[stay] } });
     const href = link('match', { origin: from.cc === 'cn' ? '' : from.cc, field: label, dest: cc, kind, stay: unlessDefault(stay) });
     const figures = rows.map(({ it, record }) => figure(data, record, stay, 'stay', { place: instPlace(it), field: label || undefined, link: href })).sort(byCautious);
     const people = new Map();
     for (const { it } of rows) for (const f of it.fields?.[stay] || []) people.set(f.field, (people.get(f.field) || 0) + f.n);
     const fields = [...people].sort(([, a], [, b]) => b - a).slice(0, 2).map(([name]) => name);   // the largest ones, for the next steps
-    return { figures: figures.slice(0, limit), order: 'cautious', total: rows.length, fields, passages: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc, view: { kind: 'inst', cc: cc || '', field: label || '', only: kind } };
+    return { figures: figures.slice(0, limit), order: 'cautious', total: rows.length, fields, passages: [passage(data, stay, 'institutions', rows.length, { ...(cc ? { place: { cc, name: here[0].country } } : {}), ...(label ? { field: label } : {}), kind })], refusals: [], link: href, oneCountry: !!cc, view: { kind: 'inst', cc: cc || '', field: label || '', only: kind } };
   }
 
   async function aboutTheData({ origin = '' } = {}) {
@@ -146,7 +149,7 @@ export function createReadings({ load, origins }) {
       passages: [
         { unit: 'origins', value: list.length, list: list.map((o) => ({ cc: o.cc, name: o.name })) }, { unit: 'outcomes' }, { unit: 'stays', list: STAYS.map((key) => ({ key, ...meta.strata[key] })) },
         { unit: 'authors_sampled', value: meta.sampled_authors, origin: who }, { unit: 'movers', value: meta.movers, origin: who }, { unit: 'minimum_country', value: meta.min_n_country }, { unit: 'minimum_institution', value: meta.min_n_inst },
-        { unit: 'years_followed', value: meta.followup_years }, { unit: 'last_arrival', value: meta.arrival_year_cutoff }, { unit: 'generated', value: meta.generated_at.slice(0, 10) }, ...meta.caveats.map((text) => ({ unit: 'caveat', text })),
+        { unit: 'years_followed', value: meta.followup_years }, { unit: 'last_arrival', value: meta.arrival_year_cutoff }, { unit: 'generated', value: meta.generated_at.slice(0, 10), origin: who }, ...meta.caveats.map((text) => ({ unit: 'caveat', text })),
       ],
     };
   }

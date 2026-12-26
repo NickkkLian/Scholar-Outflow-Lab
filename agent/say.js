@@ -8,6 +8,14 @@ const names = (lang, list) => list.map((x) => countryIn(lang, x.cc, x.name)).joi
 export const placeName = (lang, place) => place.institution || countryIn(lang, place.cc, place.name);
 // "in the United States"
 export const withThe = (lang, name) => lang === 'en' && /^(?:United|Netherlands|Philippines)/.test(name) ? `the ${name}` : name;
+// Who was counted: "researchers from Iran who worked in Canada for 4 or more years, in Engineering"
+export function researchers(lang, { origin, place, stay, field }) {
+  const from = countryIn(lang, origin.cc, origin.name), where = place && countryIn(lang, place.cc, place.name), years = stayIn(lang, stay);
+  return lang === 'zh' ? `从${from}出发、在${where || '境外'}工作 ${years}的${field ? fieldIn(lang, field) + '学科' : ''}研究者` : `researchers from ${from} who worked ${where ? `in ${withThe(lang, where)}` : 'abroad'} for ${years}${field ? `, in ${field}` : ''}`;
+}
+// What a list holds: institutions, or only universities, or only research institutes.
+const KINDS = { en: { '': ['institution', 'institutions'], edu: ['university', 'universities'], inst: ['research institute', 'research institutes'] }, zh: { '': ['机构', '机构'], edu: ['大学', '大学'], inst: ['研究所', '研究所'] } };
+export const kindIn = (lang, kind, n) => KINDS[lang][kind || ''][n === 1 || n === '1' ? 0 : 1];
 const people = (lang, n) => lang === 'zh' ? `${amount(n)} 人` : `${amount(n)} ${n === 1 ? 'person' : 'people'}`;
 
 // ---------- a figure ----------
@@ -37,20 +45,22 @@ export function quoteOf(lang, f) {
 const PASSAGES = {
   en: {
     origins: (v, p) => `The atlas follows researchers from ${v} starting countries: ${names('en', p.list)}.`,
-    destinations: (v) => `${v} destinations have enough people in the sample for a rate.`, institutions: (v) => `${v} institutions have enough people in the sample for a rate.`,
+    destinations: (v, p) => `For ${researchers('en', p)}, ${v} ${v === '1' ? 'destination has' : 'destinations have'} enough people in the sample for a rate.`,
+    institutions: (v, p) => `For ${researchers('en', p)}, ${v} ${kindIn('en', p.kind, v)} ${v === '1' ? 'has' : 'have'} enough people in the sample for a rate.`,
     authors_sampled: (v, p) => `${v} authors from ${names('en', [p.origin])} were sampled.`, movers: (v, p) => `${v} of the sampled authors from ${names('en', [p.origin])} later worked abroad.`,
     minimum_country: (v) => `A country gets a rate only with at least ${v} people in the sample.`, minimum_institution: (v) => `A university gets a rate only with at least ${v} people in the sample.`,
-    years_followed: (v) => `Everybody counted was followed for at least ${v} years after arriving.`, last_arrival: (v) => `The last year of arrival counted is ${v}.`, generated: (v) => `The data files were made on ${v}.`,
-    tier: (v, p) => `${p.institution} is in group ${v} for researchers from ${names('en', [p.origin])}. R1 is the highest of four groups.`, rank: (v, p) => `${p.institution} is number ${v} in the list of institutions for researchers from ${names('en', [p.origin])}.`,
+    years_followed: (v) => `Everybody counted was followed for at least ${v} years after arriving.`, last_arrival: (v) => `The last year of arrival counted is ${v}.`, generated: (v, p) => `The data file for researchers from ${names('en', [p.origin])} was made on ${v}.`,
+    tier: (v, p) => `${p.institution} is in group ${v} for researchers from ${names('en', [p.origin])}, worked out on stays of ${stayIn('en', p.stay)}. R1 is the highest of four groups.`, rank: (v, p) => `${p.institution} is number ${v} in the list of institutions for researchers from ${names('en', [p.origin])}, worked out on stays of ${stayIn('en', p.stay)}.`,
     outcomes: () => `Four outcomes are counted: ${Object.values(wording.en.legend).join('; ')}.`, stays: (v, p) => `Lengths of stay: ${p.list.map((s) => stayIn('en', s)).join('; ')}.`, caveat: (v, p) => `${caveatIn('en', p.text)}.`,
   },
   zh: {
     origins: (v, p) => `图集追踪从 ${v} 个国家出发的研究者：${names('zh', p.list)}。`,
-    destinations: (v) => `有 ${v} 个目的地的样本够多，可以给出比例。`, institutions: (v) => `有 ${v} 所机构的样本够多，可以给出比例。`,
+    destinations: (v, p) => `${researchers('zh', p)}中，有 ${v} 个目的地的样本够多，可以给出比例。`,
+    institutions: (v, p) => `${researchers('zh', p)}中，有 ${v} 所${kindIn('zh', p.kind)}的样本够多，可以给出比例。`,
     authors_sampled: (v, p) => `从${names('zh', [p.origin])}抽取了 ${v} 位作者。`, movers: (v, p) => `从${names('zh', [p.origin])}抽取的作者里，${v} 位后来在境外工作过。`,
     minimum_country: (v) => `样本至少有 ${v} 人的国家才给出比例。`, minimum_institution: (v) => `样本至少有 ${v} 人的大学才给出比例。`,
-    years_followed: (v) => `计入的每个人在到达之后都至少观察了 ${v} 年。`, last_arrival: (v) => `计入的最晚到达年份是 ${v} 年。`, generated: (v) => `数据文件生成于 ${v}。`,
-    tier: (v, p) => `在从${names('zh', [p.origin])}出发的研究者中，${p.institution} 属于 ${v} 组。四组里 R1 最高。`, rank: (v, p) => `在从${names('zh', [p.origin])}出发的机构名单里，${p.institution} 排第 ${v}。`,
+    years_followed: (v) => `计入的每个人在到达之后都至少观察了 ${v} 年。`, last_arrival: (v) => `计入的最晚到达年份是 ${v} 年。`, generated: (v, p) => `从${names('zh', [p.origin])}出发的研究者，数据文件生成于 ${v}。`,
+    tier: (v, p) => `在从${names('zh', [p.origin])}出发的研究者中，${p.institution} 属于 ${v} 组（按工作 ${stayIn('zh', p.stay)}的人计算）。四组里 R1 最高。`, rank: (v, p) => `在从${names('zh', [p.origin])}出发的机构名单里，${p.institution} 排第 ${v}（按工作 ${stayIn('zh', p.stay)}的人计算）。`,
     outcomes: () => `统计四种去向：${Object.values(wording.zh.legend).join('；')}。`, stays: (v, p) => `停留时长分为：${p.list.map((s) => stayIn('zh', s)).join('；')}。`, caveat: (v, p) => `${p.text.replace(/\*\*/g, '')}。`,
   },
 };
@@ -84,9 +94,9 @@ const REFUSALS = {
     institution_not_listed: (r) => `${asked('en', r.asked, 'That institution')} is not listed for researchers from ${names('en', [r.origin])}. The atlas lists an institution only when at least ${r.floor} of them are in the sample.`,
     institution_unclear: (r) => `${asked('en', r.asked, 'That name')} can mean several institutions: ${r.options.join('; ')}. Ask again with the full name.`,
     field_unknown: (r) => `${asked('en', r.asked, 'That')} is not a field in this data. Its fields are broad, such as Engineering, Medicine or Chemistry.`,
-    no_institution_in_country: (r) => `No institution in ${withThe('en', asked('en', r.asked, 'that country'))} is listed for researchers from ${names('en', [r.origin])}. The atlas lists an institution only when at least ${r.floor} of them are in the sample.`,
-    nothing_above_minimum: (r) => `No institution${r.place ? ` in ${withThe('en', names('en', [r.place]))}` : ''} has enough researchers from ${names('en', [r.origin])}${r.field ? ` in ${r.field}` : ''} in the sample for a figure.`,
-    no_field_sample: (r) => `No single field at ${r.place.institution} has enough people in the sample for a figure of its own.`,
+    no_institution_in_country: (r) => `No ${kindIn('en', r.kind, 1)} in ${withThe('en', asked('en', r.asked, 'that country'))} is listed for researchers from ${names('en', [r.origin])}. The atlas lists an institution only when at least ${r.floor} of them are in the sample.`,
+    nothing_above_minimum: (r) => `No ${kindIn('en', r.kind, 1)}${r.place ? ` in ${withThe('en', names('en', [r.place]))}` : ''} has enough researchers from ${names('en', [r.origin])} in the sample for a figure: ${r.field ? `${r.field}, ` : ''}${stayIn('en', r.stay)}.`,
+    no_field_sample: (r) => `No single field at ${r.place.institution} has enough researchers from ${names('en', [r.origin])} in the sample for a figure of its own: ${stayIn('en', r.stay)}.`,
   },
   zh: {
     origin_not_covered: (r) => `${asked('zh', r.asked, '这个国家')}不在图集追踪的 ${r.covered.length} 个出发国里。这 ${r.covered.length} 个是：`,
@@ -95,9 +105,9 @@ const REFUSALS = {
     institution_not_listed: (r) => `从${names('zh', [r.origin])}出发的数据里没有列出${asked('zh', r.asked, '这所机构')}。样本中至少有 ${r.floor} 人的机构才会列出。`,
     institution_unclear: (r) => `${asked('zh', r.asked, '这个名称')}可能指几所机构：${r.options.join('；')}。请用全名再问一次。`,
     field_unknown: (r) => `这份数据里没有${asked('zh', r.asked, '这')}个学科。学科分得很粗，例如工程、医学、化学。`.replace('」个', '」这个'),
-    no_institution_in_country: (r) => `从${names('zh', [r.origin])}出发的数据里没有列出${asked('zh', r.asked, '这个国家')}的机构。样本中至少有 ${r.floor} 人的机构才会列出。`,
-    nothing_above_minimum: (r) => `${r.place ? names('zh', [r.place]) : ''}没有哪所机构的样本里有足够多从${names('zh', [r.origin])}出发${r.field ? `、${fieldIn('zh', r.field)}学科` : ''}的研究者，给不出数字。`,
-    no_field_sample: (r) => `${r.place.institution} 没有哪个学科的样本够多，给不出分学科的数字。`,
+    no_institution_in_country: (r) => `从${names('zh', [r.origin])}出发的数据里没有列出${asked('zh', r.asked, '这个国家')}的${kindIn('zh', r.kind)}。样本中至少有 ${r.floor} 人的机构才会列出。`,
+    nothing_above_minimum: (r) => `${r.place ? names('zh', [r.place]) : ''}没有哪所${kindIn('zh', r.kind)}的样本里有足够多从${names('zh', [r.origin])}出发${r.field ? `、${fieldIn('zh', r.field)}学科` : ''}、工作 ${stayIn('zh', r.stay)}的研究者，给不出数字。`,
+    no_field_sample: (r) => `${r.place.institution} 没有哪个学科的样本里有足够多从${names('zh', [r.origin])}出发、工作 ${stayIn('zh', r.stay)}的研究者，给不出分学科的数字。`,
   },
 };
 export const refusalText = (lang, refusal) => REFUSALS[lang][refusal.reason](refusal);

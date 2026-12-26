@@ -35,6 +35,11 @@ for (const [action, args] of READS) test(`the address of ${action} ${JSON.string
   assert.deepEqual(rates(again.reading), rates(reading));
 });
 
+test('the exact spelling in a link wins over a second name that reads the same', async () => {
+  const { institutions } = await source.load('eg'), both = institutions.filter((it) => /^Al.Azhar University$/.test(it.name));
+  assert.equal(both.length, 2);
+  for (const { name, cc } of both) assert.deepEqual((await readings.shown(`at:${encodeURIComponent(name)}`, { origin: 'eg', stay: 'long' }))?.reading.figures[0]?.place.cc, cc);
+});
 test('single reads of one comparison become the comparison', async () => {
   const one = async (action, args, id) => { const reading = await readings[action](args); return { action, reading, ids: reading.figures.map((_, i) => `${id}${i}`), stepIds: [] }; };
   const [both, ...rest] = readings.together([await one('compare_destinations', { origin: 'ir', destinations: ['de'] }, 'a'), await one('compare_destinations', { origin: 'ir', destinations: ['ca'] }, 'b')]);

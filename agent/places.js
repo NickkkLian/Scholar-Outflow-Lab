@@ -43,10 +43,11 @@ export const fieldLabel = (text) => {
   return near.length === 1 ? near[0][1] : null;
 };
 
-// The institutions a name can mean: the exact name, else its initials (MIT), else every name that contains it.
+// The institutions a name can mean: the exact spelling, else the same name in another spelling, else its initials (MIT),
+// else every name that contains it.
 export function institutionsNamed(institutions, text) {
-  const key = plain(text).replace(/^the /, '');
-  if (!key) return [];
+  const key = plain(text).replace(/^the /, ''), spelled = institutions.filter((it) => it.name === text);
+  if (!key || spelled.length) return spelled;
   const named = institutions.map((it) => ({ it, name: plain(it.name).replace(/^the /, '') }));
   const pick = (test) => named.filter(test).map((x) => x.it);
   const exact = pick((x) => x.name === key);

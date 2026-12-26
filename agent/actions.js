@@ -28,7 +28,7 @@ export const ACTIONS = [
     description: 'The institutions where the largest shares of researchers from one starting country were last affiliated, ordered by the low end of the range, within a country and a field if given.',
   },
   {
-    name: 'about_the_data', input: { origin: text('A starting country, for its own sample size.') }, required: [],
+    name: 'about_the_data', input: { origin: text('The starting country the visitor named, for its own sample size and the date of its file.') }, required: [],
     description: 'What the atlas covers and how its terms are defined: starting countries, lengths of stay, outcomes, minimum samples, how old the data is, and its limits.',
   },
 ].map(({ name, description, input, required }) => ({

@@ -70,6 +70,55 @@ test('starting countries are compared only with the caution about sample frames'
   assert.doesNotMatch((await turn('x', [IRAN], 'f1')).text, /sample frames differ/);
 });
 
+// ---- whose count, whose date ----
+const paragraphs = (answer) => answer.body.map((b) => b.text).filter(Boolean), passage = (view, re) => view.passages.find((p) => re.test(p.says)).id;
+test('two counts in one answer: each names its own starting country and length of stay', async () => {
+  const counts = /destinations have enough/, { answer, conversation } = await turn('How many destinations are covered for Indian and for Vietnamese researchers?', [to('India'), to('Vietnam')], (v) => v.map((x) => passage(x, counts)).join(' '));
+  const [india, vietnam] = paragraphs(answer).filter((p) => counts.test(p));
+  assert.match(india, /researchers from India .* 4 or more years.* 32 destinations/i);
+  assert.match(vietnam, /researchers from Vietnam .* 4 or more years.* 15 destinations/i);
+  // The follow-up reads nothing and gives the sentence alone.
+  const again = await turn('And how many was that for Vietnam?', [], conversation.ledger.named('p1 p2 p3')[1], { conversation });
+  assert.deepEqual(paragraphs(again.answer).filter((p) => counts.test(p)), [vietnam]);
+});
+test('a count for another length of stay says so', async () => {
+  const { text } = await turn('x', [to('Iran', ['Canada']), to('Iran', undefined, { stay: 'short' })], (v) => `f1 ${passage(v[1], /destinations have enough/)}`);
+  assert.match(text, /researchers from Iran .* 2–3 years.* 17 destinations/i);
+});
+test('the date of a data file names whose file it is', async () => {
+  const date = /were? made|was made/, dates = async (args) => (await turn('How old are the figures for Iran?', [to('Iran', ['Canada']), ['about_the_data', args]], (v) => `f1 ${passage(v[1], date)}`)).text.split('\n').find((l) => date.test(l));
+  assert.match(await dates({ origin: 'Iran' }), /Iran.* 2026-07-27/);
+  assert.match(await dates({}), /Mainland China.* 2026-08-08/);
+});
+test('no sentence about the data has two figures: with the figure left out, it still says which one is meant', async () => {
+  const { passageIn } = await import('../../agent/say.js'), readings = new Conversation(source).readings, seen = new Map();
+  const reads = [];
+  for (const { cc: origin } of await source.origins()) {
+    const { institutions } = await source.load(origin), top = institutions[0], places = [...new Set(institutions.slice(0, 40).map((it) => it.cc))].slice(0, 3);
+    reads.push(['about_the_data', { origin }]);
+    for (const stay of ['long', 'long6', 'short', 'all']) {
+      reads.push(['compare_destinations', { origin, stay }], ['look_up_institution', { origin, name: top.name, stay }], ['look_up_institution', { origin, name: institutions.at(-1).name, stay }]);
+      for (const country of ['', ...places]) for (const kind of ['', 'edu', 'inst']) for (const field of ['', 'Engineering', 'Medicine']) reads.push(['rank_institutions', { origin, stay, country, kind, field }]);
+    }
+  }
+  for (const [action, args] of reads) for (const p of (await readings[action](args)).passages || []) for (const lang of ['en', 'zh']) {
+    const masked = passageIn(lang, { ...p, value: '…' }), says = passageIn(lang, p);
+    assert.equal(seen.get(masked) ?? says, says, JSON.stringify(args));
+    seen.set(masked, says);
+  }
+  assert.ok(seen.size > 1000, String(seen.size));
+});
+test('a place in the ranking says on which length of stay it rests', async () => {
+  const { text } = await turn('x', [['look_up_institution', { origin: 'India', name: 'MIT', stay: 'all' }]], 'f1 p1 p2');
+  assert.match(text, /number \d+ in the list .* India.*4 or more years/);
+  assert.match(text, /group R\d for researchers from India.*4 or more years/);
+});
+test('an empty list says for which length of stay', async () => {
+  const empty = ['rank_institutions', { origin: 'Iran', country: 'Germany', field: 'Chemistry', stay: 'short' }];
+  assert.match((await turn('x', [empty], '')).text, /No institution in Germany .* Iran.* Chemistry.* 2–3 years/);
+  assert.match((await turn('伊朗', [empty], '')).text, /德国.*伊朗.*化学.*2–3 年/);
+});
+
 // ---- always there ----
 const NOTHING_READ = ['', 'You will get a visa.', 'f1 p3 s2', '[[f1]]', '74%', '你可以留下。'];
 test('every answer ends with what the shares are not about, in its language', async () => {

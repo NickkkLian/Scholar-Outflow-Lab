@@ -3,8 +3,8 @@
 // university: the last affiliation is in that country, not at that university.
 import '../atlas-shared.js';
 import { comparison } from './ledger.js';
-import { SAY, placeName, withThe } from './say.js';
-const { countryIn, fieldIn, stayIn, wording } = globalThis.AtlasShared;
+import { SAY, kindIn, placeName, researchers, withThe } from './say.js';
+const { countryIn, stayIn, wording } = globalThis.AtlasShared;
 
 const originOf = (lang, f) => countryIn(lang, f.origin.cc, f.origin.name);
 const upper = (text) => text[0].toUpperCase() + text.slice(1);
@@ -44,18 +44,17 @@ export function compare(lang, figures) {
 function firstOfMany(lang, { action, reading }) {
   const f = reading.figures[0], n = reading.total, inst = action === 'rank_institutions', zh = lang === 'zh';
   const name = placeName(lang, f.place), where = reading.oneCountry ? countryIn(lang, f.place.cc, f.place.name) : '';
-  if (zh) return `${where ? where + ' ' : ''}${n} ${inst ? '所机构' : '个目的地'}中，${name}${/\p{Script=Latin}$/u.test(name) ? ' ' : ''}排第一（按估计范围的下限排序）。`;
-  return `${upper(withThe(lang, name))} ranks first of ${n} ${inst ? 'institutions' : 'destinations'}${where ? ` in ${withThe(lang, where)}` : ''}, by the low end of its range.`;
+  if (zh) return `${where ? where + ' ' : ''}${n} ${inst ? `所${kindIn(lang, reading.view.only)}` : '个目的地'}中，${name}${/\p{Script=Latin}$/u.test(name) ? ' ' : ''}排第一（按估计范围的下限排序）。`;
+  return `${upper(withThe(lang, name))} ranks first of ${n} ${inst ? kindIn(lang, reading.view.only, n) : 'destinations'}${where ? ` in ${withThe(lang, where)}` : ''}, by the low end of its range.`;
 }
 
 // Who was counted: starting country, place, length of stay. Every finding opens with it, so no rate stands without.
 function who(lang, { action, reading }) {
-  const f = reading.figures[0], stay = stayIn(lang, f.stay), zh = lang === 'zh', origin = originOf(lang, f), field = f.field ? fieldIn(lang, f.field) : '';
+  const f = reading.figures[0], stay = stayIn(lang, f.stay), zh = lang === 'zh', origin = originOf(lang, f);
   if (action === 'compare_origins') return zh ? `在${placeName(lang, f.place)}工作 ${stay}的研究者，按出发国比较。` : `Researchers who worked in ${withThe(lang, placeName(lang, f.place))} for ${stay}, by starting country.`;
   if (action === 'look_up_institution') return zh ? `从${origin}出发、在 ${f.place.institution} 工作 ${stay}的研究者。` : `Researchers from ${origin} who worked at ${f.place.institution} for ${stay}.`;
   if (action === 'compare_institutions') return zh ? `从${origin}出发、在这些机构工作 ${stay}的研究者。` : `Researchers from ${origin} who worked at these institutions for ${stay}.`;
-  const where = !reading.oneCountry ? '' : countryIn(lang, f.place.cc, f.place.name);
-  return zh ? `从${origin}出发、在${where || '境外'}工作 ${stay}的${field ? field + '学科' : ''}研究者。` : `Researchers from ${origin} who worked ${where ? `in ${withThe(lang, where)}` : 'abroad'} for ${stay}${field ? `, in ${field}` : ''}.`;
+  return upper(researchers(lang, { ...f, place: reading.oneCountry && f.place })) + (zh ? '。' : '.');
 }
 
 // A finding: who was counted, and the comparison, when there is one.
@@ -78,6 +77,6 @@ function headline(lang, turn) {
   if (action === 'compare_origins') return zh ? `在${placeName(lang, f.place)}：按出发国比较` : `${placeName(lang, f.place)}, by starting country`;
   if (action === 'compare_institutions') return zh ? `从${originOf(lang, f)}出发：${few || '几所机构'}` : `From ${originOf(lang, f)}: ${few || 'institutions'}`;
   if (action === 'look_up_institution') return zh ? `从${originOf(lang, f)}出发：${f.place.institution}` : `From ${originOf(lang, f)}: ${f.place.institution}`;
-  if (action === 'rank_institutions') return zh ? `从${originOf(lang, f)}出发：${reading.oneCountry ? countryIn(lang, f.place.cc, f.place.name) + '的' : ''}机构` : `From ${originOf(lang, f)}: institutions${reading.oneCountry ? ` in ${withThe(lang, countryIn(lang, f.place.cc, f.place.name))}` : ''}`;
+  if (action === 'rank_institutions') return zh ? `从${originOf(lang, f)}出发：${reading.oneCountry ? countryIn(lang, f.place.cc, f.place.name) + '的' : ''}${kindIn(lang, reading.view.only)}` : `From ${originOf(lang, f)}: ${kindIn(lang, reading.view.only)}${reading.oneCountry ? ` in ${withThe(lang, countryIn(lang, f.place.cc, f.place.name))}` : ''}`;
   return zh ? `从${originOf(lang, f)}出发：${few || several || '各目的地'}` : `From ${originOf(lang, f)}: ${few || several || 'destinations'}`;
 }

@@ -35,6 +35,13 @@ const BREAKS = [
   ['"returned" is said with the words of "stayed"', 'agent/finding.js', '[did, at] = DID[lang][outcome]', '[did, at] = DID[lang].stay'],
   ['the atlas talks after the answer of another site', 'agent/conversation.js', 'const answered = partners.some((p) => p.text);', 'const answered = false;'],
   ['the place the question names is lost', 'agent/conversation.js', 'await this.#placeIn(question)', 'undefined'],
+  // whose count, whose date
+  ['a count without its starting country and length of stay', 'agent/say.js', "destinations: (v, p) => `For ${researchers('en', p)}, ${v}", 'destinations: (v, p) => `${v}'],
+  ['a count with the length of stay of another one', 'agent/readings.js', "passage(data, stay, 'destinations'", "passage(data, 'long', 'destinations'"],
+  ['a count of a list without its country', 'agent/readings.js', '...(cc ? { place: { cc, name: here[0].country } } : {}), ...(label', '...(label'],
+  ['a date without whose file it is', 'agent/say.js', "The data file for researchers from ${names('en', [p.origin])} was made on", 'The data files were made on'],
+  ['a place in the ranking with the length of stay asked for', 'agent/readings.js', 'data.meta.default_stratum, unit', 'stay, unit'],
+  ['the exact spelling of a name does not win', 'agent/places.js', '|| spelled.length) return spelled', ') return spelled'],
   // the reads and the view
   ['no minimum sample', 'agent/readings.js', 'named.push(cc) && country.strata[stay].n < floor)', 'named.push(cc) && false)'],
   ['the wrong length of stay', 'agent/readings.js', 'figure(data, c.strata[stay], stay, outcome, {', "figure(data, c.strata.long, stay, outcome, {"],
