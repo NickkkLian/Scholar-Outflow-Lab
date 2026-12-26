@@ -10,10 +10,16 @@ const LISTED = 10;        // how many institutions or destinations one reading n
 const FIELDS_LISTED = 5;
 
 // Two orders, both the page's own: a comparison goes by the rate (as its chart does), a list out of many by the cautious
-// end of the range (as Path finder does), so that a small sample does not top it. Only "stayed" has a published range.
+// end of the range (as Path finder does), so that a small sample does not top it.
 const byRate = (a, b) => b.value - a.value;
-const cautious = (figure) => figure.range ? figure.range[0] : figure.value;
-const byCautious = (a, b) => cautious(b) - cautious(a);
+const byCautious = (a, b) => b.range[0] - a.range[0];
+
+// The 95% Wilson interval of a share, as scripts/compute.py works it out (wilson). The files hold it for "stayed"; for the
+// other three outcomes it is worked out here, from the share and the sample size they do hold.
+export function rangeOf(share, n, z = 1.96) {
+  const p = Math.round(share * n) / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [c - m, c + m].map((x) => Math.round(x / d * 1e4) / 1e4 + 0);   // + 0: no -0
+}
 
 const link = (view, params) => {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
@@ -34,10 +40,13 @@ export const thinOf = ({ refusals, figures, view }) => view && (view.of?.length 
 
 export function createReadings({ load, origins }) {
   // One rate with everything that has to stand beside it.
-  const figure = (data, record, stay, outcome, extra) => ({
-    type: 'rate', outcome, value: record[outcome], n: record.n, shares: Object.fromEntries(OUTCOMES.map((o) => [o, record[o]])), range: outcome === 'stay' && record.stay_ci || null, ci: record.stay_ci || null,
-    origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra,
-  });
+  const figure = (data, record, stay, outcome, extra) => {
+    const ranges = Object.fromEntries(OUTCOMES.map((o) => [o, o === 'stay' ? record.stay_ci : rangeOf(record[o], record.n)]));
+    return {
+      type: 'rate', outcome, value: record[outcome], n: record.n, shares: Object.fromEntries(OUTCOMES.map((o) => [o, record[o]])), range: ranges[outcome], ranges,
+      origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra,
+    };
+  };
   const originIn = (data) => ({ cc: data.meta.origin, name: data.meta.origin_name });
   const refuse = (reason, extra = {}) => ({ figures: [], refusals: [{ reason, ...extra }], link: null });
   const originOf = async (text) => {

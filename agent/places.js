@@ -55,3 +55,13 @@ export function institutionsNamed(institutions, text) {
   if (initials.length && !key.includes(' ')) return initials;
   return pick((x) => key.split(' ').every((w) => x.name.split(' ').includes(w)));
 }
+
+// The codes of the countries a text names, in either language. "US" and "UK" only in capitals: "us" is a word too.
+const pattern = (names) => names.sort((a, b) => b.length - a.length).join('|'), isHan = (name) => /\p{Script=Han}/u.test(name);
+const LATIN = new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern([...NAMES.keys()].filter((n) => !isHan(n) && n.length > 3))})(?![\\p{L}\\p{N}])`, 'gu');
+const HAN = new RegExp(pattern([...NAMES.keys()].filter(isHan)), 'gu');
+const SHORT = /(?<![\p{L}\p{N}])(?:U\.?S\.?A?|U\.?K\.?|UAE)(?![\p{L}\p{N}])/gu;
+export function countriesIn(text) {
+  const found = [...plain(text).matchAll(LATIN), ...String(text).matchAll(HAN), ...String(text).matchAll(SHORT)];
+  return [...new Set(found.map(([name]) => countryCode(name.replaceAll('.', ''))).filter(Boolean))];
+}

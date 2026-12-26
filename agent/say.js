@@ -18,7 +18,7 @@ export function lineOf(lang, f, more = {}) {
   const where = institution ? [institution, more.origin && (zh ? `从${from}出发` : `from ${from}`)] : [more.origin ? (zh ? `从${from}到${country}` : `From ${from} to ${there}`) : country];
   const said = zh ? { stay: institution ? `留在${country}` : '留下', dual: '在两国任职', ret: `回到${from}`, onward: '去了第三国' }
     : { stay: institution ? `stayed in ${there}` : 'stayed', dual: 'held posts in both countries', ret: `returned to ${from}`, onward: 'moved on to a third country' };
-  const range = f.range ? `${percent(f.range[0]).replace('%', '')}\u2060–\u2060${percent(f.range[1])}` : zh ? '没有公布估计范围' : 'no range published';
+  const range = `${percent(f.range[0]).replace('%', '')}\u2060–\u2060${percent(f.range[1])}`;
   return {
     name: [...where, f.field && fieldIn(lang, f.field), more.stay && stayIn(lang, f.stay)].filter(Boolean).join(zh ? '，' : ', '),
     value: percent(f.value), said: said[f.outcome], tail: zh ? `（${range}，${people(lang, f.n)}）` : `(${range}, ${people(lang, f.n)})`,
@@ -29,7 +29,7 @@ export function quoteOf(lang, f) {
   const zh = lang === 'zh';
   return `${percent(f.value)} (${[
     wording[lang].out[f.outcome], `${countryIn(lang, f.origin.cc, f.origin.name)} → ${placeName(lang, f.place)}`, f.field && fieldIn(lang, f.field), stayIn(lang, f.stay),
-    zh ? `样本 ${people(lang, f.n)}` : `sample ${amount(f.n)}`, f.range ? `${zh ? '95% 区间' : '95% range'} ${percent(f.range[0])}–${percent(f.range[1])}` : zh ? '没有公布区间' : 'no range published',
+    zh ? `样本 ${people(lang, f.n)}` : `sample ${amount(f.n)}`, `${zh ? '95% 区间' : '95% range'} ${percent(f.range[0])}–${percent(f.range[1])}`,
   ].filter(Boolean).join(' · ')})`;
 }
 

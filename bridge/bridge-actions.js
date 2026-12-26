@@ -21,7 +21,7 @@ const json = (name) => {
 const readings = createReadings({ load: (cc) => json(`data-${cc}`), origins: async () => (await json('origins')).origins });
 
 // How a figure stands to the first one of its reading: only ranges that do not touch settle an order.
-const STANDS = { higher: 'higher, the ranges do not overlap', lower: 'lower, the ranges do not overlap', overlap: 'the ranges overlap, the order is not settled', no_range: 'no range is published, the order is not settled' };
+const STANDS = { higher: 'higher, the ranges do not overlap', lower: 'lower, the ranges do not overlap', overlap: 'the ranges overlap, the order is not settled' };
 
 export async function quoted(action, args) {
   const reading = await readings[action](args), { figures } = reading, said = finding('en', { action, reading });

@@ -1074,8 +1074,8 @@ function loadData(cc){
     .then(d => (S.allData[cc] = d));
 }
 // One row of the comparison: a name, the four shares, and the rate it is about (stayed, unless said otherwise).
-function findingRow({name, s, outcome = 'stay'}, attrs){
-  const ci = outcome === 'stay' && s.stay_ci ? s.stay_ci.map(pc).join('–') : '—';
+function findingRow({name, s, outcome = 'stay', range = s.stay_ci}, attrs){
+  const ci = range ? range.map(pc).join('–') : '—';
   return `<div class="f-row" ${attrs} tabindex="0" role="button">
       <div class="f-label"><h2>${esc(name)}</h2><b class="mono">${pc(s[outcome])} <small>${sampleSize(s.n)}</small></b></div>
       <div class="bar" role="img" aria-label="${esc(name)}: ${OUT_KEYS.map(([k]) => t('out')[k] + ' ' + pc(s[k])).join(', ')}; ${sampleSize(s.n)}; ${t('th').ci} ${ci}">${OUT_KEYS.map(([k,c]) => `<span title="${t('out')[k]} ${pc(s[k])}" style="width:${s[k]*100}%;background:${c}"></span>`).join('')}</div>
@@ -1119,7 +1119,7 @@ function renderFinding(){
 }
 
 /* Shared percentage axis and confidence intervals for both comparisons. */
-function renderCIPlot(items){
+function renderCIPlot(items, caption = t('cmpChartAxis')){
   return `${items.map(({name, c}) => {
     const lo = c.stay_ci ? c.stay_ci[0] : c.stay, hi = c.stay_ci ? c.stay_ci[1] : c.stay;
     return `<div class="ci-row"><span class="who">${esc(name)}</span>
@@ -1127,7 +1127,7 @@ function renderCIPlot(items){
         <span class="ci-val">${pc(c.stay)}<small>${sampleSize(c.n)}</small></span></span></div>`;
   }).join('')}
   <div class="ci-axis" aria-hidden="true"><span></span><span class="ticks">${[0,25,50,75,100].map(v => `<b style="left:${v}%">${v}%</b>`).join('')}</span><span></span></div>
-  <p class="ci-cap">${t('cmpChartAxis')}</p>`;
+  <p class="ci-cap">${caption}</p>`;
 }
 
 /* ── compare chart: one destination, every origin, stay rate with its 95% interval ── */
@@ -1596,8 +1596,8 @@ const ORIGINS = fetch('data/origins.json').then(r => r.ok ? r.json() : null).the
 }).catch(() => loadOrigin('cn'));
 
 
-function atlasTable(rows, head) {
-  return '<div class="table-scroll"><table><thead><tr><th><button data-atlas-sort="name">' + head + '</button></th><th><button data-atlas-sort="stay">' + (LANG === 'en' ? 'Stayed' : '留下') + '</button></th><th><button data-atlas-sort="n">' + (LANG === 'en' ? 'Researchers' : '研究者人数') + '</button></th></tr></thead><tbody>' + rows.map(row => '<tr><td>' + esc(row.name) + '</td><td>' + pc(row.s.stay) + '</td><td>' + row.s.n.toLocaleString() + '</td></tr>').join('') + '</tbody></table></div>';
+function atlasTable(rows, head, share = LANG === 'en' ? 'Stayed' : '留下') {
+  return '<div class="table-scroll"><table><thead><tr><th><button data-atlas-sort="name">' + head + '</button></th><th><button data-atlas-sort="stay">' + share + '</button></th><th><button data-atlas-sort="n">' + (LANG === 'en' ? 'Researchers' : '研究者人数') + '</button></th></tr></thead><tbody>' + rows.map(row => '<tr><td>' + esc(row.name) + '</td><td>' + pc(row.s.stay) + '</td><td>' + row.s.n.toLocaleString() + '</td></tr>').join('') + '</tbody></table></div>';
 }
 let atlasSelected = 'ir';
 let atlasMode = 'map';

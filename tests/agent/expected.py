@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """What the 20 questions in questions.json must be answered with, worked out from data/*.json alone.
 
-It shares no code with agent/: own rounding, own order, own reading of the ranges. Prints one JSON list for
+It shares no code with agent/: own rounding, own order, own reading of the ranges. Prints one JSON object for
 answers.test.mjs. A question the data cannot answer (too few people) is a mistake in questions.json and stops it.
 """
 import json
+import sys
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -77,6 +78,24 @@ def expected(question):
     return out
 
 
+# Which of two places more people returned from: the shares of the files with the interval of the pipeline itself.
+RETURNED = [("ng", "gb", "ca"), ("ng", "us", "gb"), ("in", "gb", "us"), ("in", "de", "au"), ("cn", "sg", "us"),
+            ("cn", "gb", "jp"), ("cn", "ca", "au"), ("ir", "ca", "de"), ("br", "pt", "us"), ("kr", "us", "jp")]
+
+
+def returned():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from compute import wilson
+    out = []
+    for origin, *places in RETURNED:
+        recs = [record(origin, place, "long") for place in places]
+        a, b = (wilson(round(r["ret"] * r["n"]), r["n"]) for r in recs)
+        out.append({"origin": origin, "places": places, "names": [next(c["name"] for c in DATA[origin]["countries"] if c["cc"] == p) for p in places],
+                    "verdict": "first" if a[0] > b[1] else "second" if b[0] > a[1] else "overlap",
+                    "ranges": [f"{percent(low)}–{percent(high)}" for low, high in (a, b)]})
+    return out
+
+
 if __name__ == "__main__":
     questions = json.loads((Path(__file__).with_name("questions.json")).read_text(encoding="utf-8"))
-    print(json.dumps([expected(q) for q in questions], ensure_ascii=False))
+    print(json.dumps({"questions": [expected(q) for q in questions], "returned": returned()}, ensure_ascii=False))

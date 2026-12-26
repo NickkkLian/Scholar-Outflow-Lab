@@ -26,7 +26,8 @@ test('how a figure stands to the first one: higher, lower, or not settled', asyn
   const said = async (destinations, more) => (await bridge.quoted('compare_destinations', { origin: 'Iran', destinations, ...more })).figures.map((f) => f.compared_with_first);
   assert.deepEqual(await said(['Canada', 'Germany']), [undefined, 'lower, the ranges do not overlap']);
   assert.deepEqual(await said(['Canada', 'Australia']), [undefined, 'the ranges overlap, the order is not settled']);
-  assert.deepEqual(await said(['Canada', 'Germany'], { outcome: 'ret' }), [undefined, 'no range is published, the order is not settled']);
+  assert.deepEqual(await said(['Canada', 'Germany'], { outcome: 'ret' }), [undefined, 'the ranges overlap, the order is not settled']);
+  assert.deepEqual(await said(['UK', 'Canada'], { origin: 'Nigeria', outcome: 'ret' }), [undefined, 'lower, the ranges do not overlap']);
   // A list that goes by the low end of the ranges can have a higher one further down; the words follow the ranges.
   const { figures } = await bridge.quoted('compare_origins', { destination: 'US' });
   for (const { quote, compared_with_first: words } of figures.slice(1)) {

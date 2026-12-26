@@ -7,13 +7,13 @@ import { Assistant } from './assistant.js';
 import { csvOf } from './download.js';
 import { title } from './finding.js';
 import { onMap } from './geo.js';
-import { thinOf } from './readings.js';
+import { OUTCOMES, thinOf } from './readings.js';
 import { placeName, stepLabel } from './say.js';
 import { conversation } from './site-actions.js';
 import { EXAMPLES } from './steps.js';
 import { deleteByokProfile, getSelectedByokProfile, saveTabByokSetup, upsertByokProfile } from '../runtime/byok.js';
 
-const { Atlas, AtlasShared: { countryIn, percent } } = globalThis;
+const { Atlas, AtlasShared: { countryIn, percent, wording } } = globalThis;
 const WORDS = {
   en: {
     label: 'Ask the atlas. It answers on the map, and every figure carries its sample size and range.', ask: 'Ask about a country or a university', askShort: 'Ask about a country', next: 'Ask a follow-up', send: 'Ask', stop: 'Stop',
@@ -21,6 +21,7 @@ const WORDS = {
     moved: 'The map has moved on from this answer.', restore: 'Show the answer’s view', onMap: 'show on the map', openIn: (tab) => `Open in ${tab}`,
     cohort: (o) => `Published in ${o}, then worked abroad. Stayed: affiliated in the destination, not in ${o}.`, cohortAll: 'Published at home, then worked abroad. Stayed: affiliated in the destination, not at home.',
     captionTo: 'Lines locate destinations and carry no volume scale. Affiliation is a proxy for research location.', place: 'Place',
+    axis: (outcome) => `The bar shows the share: ${outcome}. The line shows its estimated range (95% confidence interval): wider means less certain.`,
     people: (n) => `${n} ${n === '1' ? 'person' : 'people'}`, noRate: 'No rate', sample: (n) => `Sample: ${n}`, thin: (floor) => `Too few people: a rate needs ${floor}`,
     rest: 'The map shows the atlas’s first view. It does not answer this question.',
     consent: 'Ask another site?', consentText: (name, host) => `${name} (${host}) is not part of this atlas. It would receive only this:`, yes: 'Ask that site', no: 'Do not ask',
@@ -36,6 +37,7 @@ const WORDS = {
     moved: '地图已经离开这条回答的视图。', restore: '回到回答的视图', onMap: '在地图上显示', openIn: (tab) => `在「${tab}」中打开`,
     cohort: (o) => `曾在${o}发表，后来在海外工作。留下：最后任职地在目的地，不在${o}。`, cohortAll: '曾在来源国发表，后来在海外工作。留下：最后任职地在目的地，不在来源国。',
     captionTo: '线条只标示目的地，不代表人数。学术署名是科研所在地的代理指标。', place: '地点',
+    axis: (outcome) => `实心条表示「${outcome}」的比例，横线表示估计范围（95% 置信区间）；范围越宽，结果越不确定。`,
     people: (n) => `${n} 人`, noRate: '不给比例', sample: (n) => `样本：${n} 人`, thin: (floor) => `人数太少：至少需要 ${floor} 人`,
     rest: '地图上是图集的第一个视图，它不回答这个问题。',
     consent: '要问另一个网站吗？', consentText: (name, host) => `${name}（${host}）不属于本图集。它只会收到这一句：`, yes: '问那个网站', no: '不问',
@@ -96,10 +98,11 @@ const tie = (text) => String(text).split(NAMES_ZH).map((part, i) => i % 2 ? make
 
 // ---------- one figure in a sentence, one pill on the map, one row: the same object ----------
 const amount = (n) => n.toLocaleString('en-US');
+const coloured = (outcome) => outcome === 'stay' ? '' : `--o-stay:var(--o-${outcome});`;   // the bars of the page are drawn in the colour of "stayed"
 function figure({ id, entry, name, value, said, tail, whole }, zh) {
-  const [low, high] = entry.range || [entry.value, entry.value], linked = !!box.querySelector(`.qa-row[data-fig="${id}"]`);
+  const [low, high] = entry.range, linked = !!box.querySelector(`.qa-row[data-fig="${id}"]`);
   const button = make('button', { class: linked ? 'fig-v' : 'fig-v is-unlinked', type: 'button', 'data-fig': id, 'aria-pressed': 'false', 'aria-label': `${whole}${linked ? `. ${w('onMap')}` : ''}` }, make('b', {}, value), make('i', { 'aria-hidden': 'true' }));
-  button.style.cssText = `--v:${entry.value * 100}%;--low:${low * 100}%;--high:${high * 100}%`;
+  button.style.cssText = `${coloured(entry.outcome)}--v:${entry.value * 100}%;--low:${low * 100}%;--high:${high * 100}%`;
   return make('li', { class: 'fig', title: whole }, ...tie(name), zh ? '：' : ': ', button, ' ', ...tie(said), zh ? '' : ' ', make('small', {}, tail));
 }
 
@@ -126,7 +129,7 @@ function draw(reading, ids, waiting) {
   const mark = make('span', { class: 'destination-label qa-origin' }, countryIn(zh, centre.cc, centre.name));
   mark.style.left = `${middle[0] / 10}%`; mark.style.top = `${middle[1] / 4.2}%`; map.append(mark);
 
-  const items = rows.filter((r) => !r.thin).map((r) => ({ name: nameOf(r), s: { ...r.f.shares, n: r.f.n, stay_ci: r.f.range }, outcome: r.f.outcome }));
+  const items = rows.filter((r) => !r.thin).map((r) => ({ name: nameOf(r), s: { ...r.f.shares, n: r.f.n }, outcome: r.f.outcome, range: r.f.range }));
   if (waiting) byId('finding-grid').replaceChildren(...rows.map((r) => make('div', { class: 'f-row qa-row is-pending' }, make('div', { class: 'f-label' }, make('h2', {}, nameOf(r))), make('div', { class: 'bar' }), make('div', { class: 'cmp-n' }, '\u00a0'))));
   else {
     byId('finding-grid').innerHTML = items.map((item, i) => Atlas.row(item, `data-fig="${rows[i].id}" aria-pressed="false"`)).join('');
@@ -135,13 +138,16 @@ function draw(reading, ids, waiting) {
       make('div', { class: 'f-label' }, make('h2', {}, nameOf(r)), make('b', { class: 'mono' }, w('noRate'), ' ', make('small', {}, w('sample', amount(r.f.n))))), make('div', { class: 'bar' }), make('div', { class: 'cmp-n' }, w('thin', r.f.floor)))));
     if (items.length) byId('finding-grid').insertAdjacentHTML('beforeend', Atlas.axis);
     byId('finding-grid').querySelectorAll('.f-row').forEach((row, i) => {
-      const [low, high] = rows[i].f.range || []; row.classList.add('qa-row');
-      if (low !== undefined) { row.style.setProperty('--low', `${low * 100}%`); row.style.setProperty('--high', `${high * 100}%`); }
+      row.classList.add('qa-row');
+      if (rows[i].thin) return;
+      // The mark stands at the end of the outcome's own part of the bar.
+      const { shares, outcome, range } = rows[i].f, before = OUTCOMES.slice(0, OUTCOMES.indexOf(outcome)).reduce((sum, o) => sum + shares[o], 0);
+      ['--low', '--high'].forEach((name, k) => row.style.setProperty(name, `${Math.min(1, before + range[k]) * 100}%`));
     });
   }
-  const staying = items.filter((i) => i.outcome === 'stay' && i.s.stay_ci);
-  byId('finding-chart').innerHTML = waiting || !staying.length ? '' : `<div class="chart">${Atlas.plot(staying.map(({ name, s }) => ({ name, c: s })))}</div>`;
-  byId('atlas-table').innerHTML = waiting ? '' : Atlas.table(rows.map((r) => ({ name: nameOf(r), s: r.thin ? { n: r.f.n, stay: null } : { stay: r.f.shares.stay, n: r.f.n } })), w('place'));
+  const { outcome } = rows[0].f, said = outcome && outcome !== 'stay' ? wording[zh].out[outcome] : undefined;   // the page's own words are about "stayed"
+  byId('finding-chart').innerHTML = waiting || !items.length ? '' : `<div class="chart" style="${coloured(outcome)}">${Atlas.plot(items.map(({ name, s, range }) => ({ name, c: { stay: s[outcome], stay_ci: range, n: s.n } })), said && w('axis', said))}</div>`;
+  byId('atlas-table').innerHTML = waiting ? '' : Atlas.table(rows.map((r) => ({ name: nameOf(r), s: { stay: r.thin ? null : r.f.value, n: r.f.n } })), w('place'), said);
   byId('cohort-definition').textContent = from ? w('cohortAll') : w('cohort', countryIn(zh, top.origin.cc, top.origin.name));
   if (!from) box.querySelector('.map-caption').textContent = w('captionTo');
   // The panel's button opens the page's own view of the same comparison.
@@ -168,14 +174,14 @@ const linked = (text) => text.split(/(https:\/\/[^\s<>"')\]，。）]+)/).map((p
 const note = (...children) => make('p', { class: 'qa-note' }, ...children);
 const plain = (text, onclick, props = {}) => make('button', { class: 'qa-plain', type: 'button', onclick, ...props }, text);
 
-function writeAnswer({ lang, title: words, line: finding, body: parts, view, caution, declined, always }) {
+function writeAnswer({ lang, title: words, line: finding, body: parts, rest, caution, declined, always }) {
   const zh = lang === 'zh';
   headline.replaceChildren(...tie(words));
   line.replaceChildren(...tie(finding || '')); line.hidden = !finding;
   body.replaceChildren(...parts.map(({ text, lines, buttons, partner }) => text ? make('p', { class: 'qa-answer' }, ...tie(text)) : lines ? make('ul', { class: 'qa-answer' }, ...lines.map((l) => figure(l, zh)))
     : buttons ? make('div', { class: 'qa-chips' }, ...buttons.map((step) => plain(step.label, () => press(step)))) : foreign(partner)));
   body.lang = line.lang = zh ? 'zh-CN' : 'en';
-  for (const text of [!view && w('rest'), caution, declined, always].filter(Boolean)) notes.append(note(text));
+  for (const text of [rest && w('rest'), caution, declined, always].filter(Boolean)) notes.append(note(text));
 }
 function foreign({ url, text }) {
   const { host } = new URL(url);

@@ -7,7 +7,6 @@ const { countryIn, stayIn, wording } = globalThis.AtlasShared;
 
 // Whether two rates can be told apart: only when their published ranges do not touch.
 export function comparison(a, b) {
-  if (!a.range || !b.range) return 'no_range';
   return a.range[0] > b.range[1] ? 'higher' : a.range[1] < b.range[0] ? 'lower' : 'overlap';
 }
 

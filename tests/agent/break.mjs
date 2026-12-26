@@ -31,6 +31,10 @@ const BREAKS = [
   ['a line without its length of stay', 'agent/say.js', 'more.stay && stayIn(lang, f.stay)', 'false'],
   ['a line without its starting country', 'agent/conversation.js', " || main.reading.view.kind === 'from'", ''],
   ['another outcome is called "stayed"', 'agent/say.js', "ret: `returned to ${from}`, onward: 'moved", "ret: 'stayed', onward: 'moved"],
+  ['a range is as wide as the share is large', 'agent/readings.js', 'p * (1 - p) / n', 'p / n'],
+  ['"returned" is said with the words of "stayed"', 'agent/finding.js', '[did, at] = DID[lang][outcome]', '[did, at] = DID[lang].stay'],
+  ['the atlas talks after the answer of another site', 'agent/conversation.js', 'const answered = partners.some((p) => p.text);', 'const answered = false;'],
+  ['the place the question names is lost', 'agent/conversation.js', 'await this.#placeIn(question)', 'undefined'],
   // the reads and the view
   ['no minimum sample', 'agent/readings.js', 'named.push(cc) && country.strata[stay].n < floor)', 'named.push(cc) && false)'],
   ['the wrong length of stay', 'agent/readings.js', 'figure(data, c.strata[stay], stay, outcome, {', "figure(data, c.strata.long, stay, outcome, {"],
@@ -41,7 +45,7 @@ const BREAKS = [
   ['a starting country without an answer', 'agent/conversation.js', 'if (or && ', 'if (false && '],
   ['the place asked about is lost', 'agent/conversation.js', 'uncovered?.want || place)', 'uncovered?.want)'],
   ['the comparison asked for is lost', 'agent/readings.js', '{ of: destinations.map(countryCode).filter(Boolean), stay }', 'undefined'],
-  ['the download leaves out the sample size', 'agent/download.js', 'n, ...(ci', "'', ...(ci"],
+  ['the download leaves out the sample size', 'agent/download.js', 'n, ...OUTCOMES', "'', ...OUTCOMES"],
   // other sites, and the relay
   ['"lower" goes to other sites as overlap', 'bridge/bridge-actions.js', "lower: 'lower, the ranges do not overlap'", "lower: 'the ranges overlap, the order is not settled'"],
   ['the relay takes no worst case first', 'relay/budget.js', "await this.storage.put('spent', spent + worstCase);", ''],
@@ -54,7 +58,7 @@ const BREAKS = [
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-break-'));
 let missed = 0;
 try {
-  for (const name of ['agent', 'bridge', 'data', 'relay', 'runtime', 'tests', 'atlas-shared.js', 'agent-manifest.json', 'scholar_outflow_lab.hocon', 'scholar_outflow_lab.network.json']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
+  for (const name of ['agent', 'bridge', 'data', 'relay', 'scripts', 'runtime', 'tests', 'atlas-shared.js', 'agent-manifest.json', 'scholar_outflow_lab.hocon', 'scholar_outflow_lab.network.json']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
   const run = (file = '') => spawnSync(process.execPath, ['--test', ...(file.startsWith('relay') ? ['relay/relay.test.mjs'] : ['answers', 'bridge', 'conversation', 'view', 'words'].map((name) => `tests/agent/${name}.test.mjs`))], { cwd: dir, encoding: 'utf8' });
   if (run().status !== 0 || run('relay').status !== 0) { console.log('The tests fail before anything is broken.'); missed++; }
   else for (const [label, file, from, to] of BREAKS) {

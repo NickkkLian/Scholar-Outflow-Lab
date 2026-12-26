@@ -5,6 +5,7 @@
 import '../atlas-shared.js';
 import { finding, title } from './finding.js';
 import { Ledger } from './ledger.js';
+import { countriesIn } from './places.js';
 import { createReadings, showOf, thinOf } from './readings.js';
 import { REPLIES, SAY, lineOf, passageIn, quoteOf, refusalText, stepLabel } from './say.js';
 import { EXAMPLES, startsOf, stepsFor } from './steps.js';
@@ -49,6 +50,12 @@ export class Conversation {
     return this.answer(label, [...lines, ...turn.stepIds.slice(0, STEPS)].join(' '), { lang, turns: [turn] });
   }
 
+  async #placeIn(question) {
+    const known = [];
+    for (const cc of countriesIn(question)) if ((await this.readings.compare_origins({ destination: cc })).figures.length) known.push(cc);
+    return known.length === 1 ? { of: known, stay: 'long' } : undefined;
+  }
+
   // What the reader gets. text: what the model returned. partners: [{name, url, text}], the answers of other sites.
   // declined: the visitor did not want another site to be asked. turns: what was read for it.
   async answer(question, text, { partners = [], declined = false, lang = langOf(question), turns: read = this.ledger.turn } = {}) {
@@ -64,6 +71,8 @@ export class Conversation {
     let reply = ids.find((id) => id in REPLIES);
     if ((reply === 'r_start' && uncovered) || (reply === 'r_none' && refusals.length)) reply = undefined;   // said already, with the reason
     if (!ids.length || !(seen || refusals.length || passages.length || reply)) reply = 'r_about';
+    const answered = partners.some((p) => p.text);
+    if (answered && reply === 'r_about') reply = undefined;                 // what the other site said is the answer
     const said = REPLIES[reply]?.[lang], about = reply === 'r_about';
 
     const shown = rates.map((id) => ledger.entries.get(id)), first = main?.reading.figures[0];
@@ -73,7 +82,8 @@ export class Conversation {
     // The buttons: the 13 starting countries where one is missing; what else was read, and the next steps, those the model
     // chose or else the first ones; the examples where there is nothing to go on from.
     const button = (s) => ({ label: stepLabel(lang, s), view: s.view, or: s.or });
-    const place = main?.reading.view?.kind === 'from' ? { of: [first.place.cc], stay: first.stay.key } : undefined;   // a place without a starting country
+    // A place without a starting country: the one that was read, else the one that the question names.
+    const place = main?.reading.view.kind === 'from' ? { of: [first.place.cc], stay: first.stay.key } : reply === 'r_start' && !read.length ? await this.#placeIn(question) : undefined;
     const starts = uncovered || reply === 'r_start' ? startsOf(uncovered?.covered || (await this.origins()).map((o) => ({ cc: o.cc, name: o.name })), uncovered?.want || place).map(button) : [];
     const chosen = picked('step').length ? picked('step') : (seen || turns.at(-1))?.stepIds || [];
     const steps = starts.length ? [] : [...turns.filter((t) => t !== seen && rated(t)).map((t) => ({ label: title(lang, t), view: viewOf(t) })), ...chosen.slice(0, STEPS).map((id) => button(ledger.entries.get(id)))];
@@ -84,10 +94,10 @@ export class Conversation {
       // From top to bottom: a paragraph, the lines of the figures, or a row of buttons.
       body: [
         ...(about || starts.length ? [] : [para(said?.text)]), para(who), lines.length && { lines }, ...passages.map((id) => para(passageIn(lang, ledger.entries.get(id)))), ...[...new Set(refusals.map((r) => refusalText(lang, r)))].map(para), para(marker), ...partners.map((partner) => ({ partner })),
-        starts.length && para(said?.text), starts.length && { buttons: starts }, steps.length && { buttons: steps }, ...(about ? [para(said.text), examples] : !starts.length && !steps.length ? [examples] : []),
+        starts.length && para(said?.text), starts.length && { buttons: starts }, steps.length && { buttons: steps }, ...(about ? [para(said.text), examples] : !starts.length && !steps.length && !answered ? [examples] : []),
       ].filter(Boolean),
       caution: origin ? wording[lang].caution : null, declined: declined && !partners.length ? say.declined : null, always: say.always,
-      view: seen ? viewOf(seen) : null, kept: [...ids, main && `(${title('en', main)}, ${stayIn('en', first.stay)})`].filter(Boolean).join(' ') || reply,
+      view: seen ? viewOf(seen) : null, rest: !seen && !answered, kept: [...ids, main && `(${title('en', main)}, ${stayIn('en', first.stay)})`].filter(Boolean).join(' ') || reply,
     };
   }
 }

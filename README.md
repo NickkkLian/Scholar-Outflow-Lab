@@ -41,7 +41,9 @@ direction are comparable.
 A question box under the headline takes a question in English or Chinese, such as "From Iran: Canada or Germany?". The
 answer becomes the page's opening view: map, rows, chart and table show what was asked, the address in the browser
 holds that view, and a link to it opens without any model. **Download data** saves the rows of that view, each with its
-sample size and range. When a route has too few people for a rate, the page shows that route with its count and no rate.
+sample size and ranges. When a route has too few people for a rate, the page shows that route with its count and no rate.
+The files hold the range of the stay rate; for "both countries", "returned" and "moved on" the page works out the range
+with the same formula, the 95% Wilson interval of `scripts/compute.py`.
 
 **No word written by the model reaches the visitor.** The model reads the question, reads the atlas and answers with ids:
 which figures, which passages about the data, which next steps, which ready reply, and in which order. It never gets a

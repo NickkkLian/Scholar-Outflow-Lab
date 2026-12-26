@@ -23,7 +23,9 @@ const regions = new Intl.DisplayNames(['en'], { type: 'region' }), CODES = [...n
 const KNOWN = new Set(words([SITE, ...CODES.map((cc) => regions.of(cc.toUpperCase())), 'Poland France', ...data.flatMap((d) => [...d.meta.caveats, ...d.countries.map((c) => c.name), ...d.institutions.flatMap((it) => [it.name, it.country])])].join('\n')));
 const NUMBERS = new Set(data.flatMap((d) => {
   const rows = [...d.countries, ...d.institutions].flatMap((x) => [...Object.values(x.strata), ...Object.values(x.fields || {}).flat()]);
-  return [...rows.flatMap((s) => [...[s.stay, s.dual, s.ret, s.onward, ...(s.stay_ci || [])].map((v) => (v * 100).toFixed(1)), s.n.toLocaleString('en-US')]),
+  // The interval once more, in this file's own way.
+  const ends = (share, n) => { const k = Math.round(share * n), z2 = 1.96 ** 2, half = 1.96 * Math.sqrt(k * (n - k) / n + z2 / 4); return [-half, half].map((x) => Math.round((k + z2 / 2 + x) / (n + z2) * 1e4) / 1e4); };
+  return [...rows.filter((s) => s.n).flatMap((s) => [...[s.stay, s.dual, s.ret, s.onward, ...s.stay_ci, ...ends(s.dual, s.n), ...ends(s.ret, s.n), ...ends(s.onward, s.n)].map((v) => (v * 100).toFixed(1)), s.n.toLocaleString('en-US')]),
     ...[d.meta.sampled_authors, d.meta.movers, d.meta.min_n_country, d.meta.min_n_inst, d.meta.followup_years].map((n) => n.toLocaleString('en-US')), String(d.meta.arrival_year_cutoff), ...d.meta.generated_at.slice(0, 10).split('-'), ...d.institutions.map((it) => String(it.rank)), ...Object.values(d.meta.strata).flatMap((s) => [s.min, s.max].map(String))];
 }).concat(Array.from({ length: 200 }, (_, i) => String(i))));   // how many places a list has
 

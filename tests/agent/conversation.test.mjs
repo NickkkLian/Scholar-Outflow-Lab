@@ -20,6 +20,10 @@ const FINDINGS = [
   [to('Iran', ['US', 'Canada', 'Australia', 'Germany']), "Highest share: the United States. Australia's range overlaps with it, so the order between the two is not settled.", '比例最高的是美国。澳大利亚的估计范围与它重叠，这两个谁高谁低还不能确定。'],
   [US, 'A larger share of the researchers from Iran stayed than of those from Mainland China; the ranges do not overlap.', '从伊朗出发的研究者，留下的比例高于从中国大陆出发的，两个估计范围不重叠。'],
   [CANADA, 'Concordia University ranks first of 22 institutions in Canada, by the low end of its range.', '加拿大 22 所机构中，Concordia University 排第一（按估计范围的下限排序）。'],
+  [to('China', ['US', 'UK'], { outcome: 'ret' }), 'The United Kingdom and the United States: the ranges overlap, so the order between them is not settled.', '英国和美国的估计范围有重叠，谁高谁低还不能确定。'],
+  [to('Nigeria', ['UK', 'Canada'], { outcome: 'ret' }), 'A larger share returned from the United Kingdom than from Canada; the ranges do not overlap.', '在英国工作过的人，回流的比例高于在加拿大工作过的，两个估计范围不重叠。'],
+  [to('China', ['US', 'UK', 'Canada', 'Germany'], { outcome: 'dual' }), 'Highest share with posts in both countries: the United States; no other range reaches it.', '两国任职比例最高的是美国，其他国家的估计范围都够不到它。'],
+  [['compare_origins', { destination: 'US', origins: ['China', 'Iran'], outcome: 'onward' }], 'A larger share of the researchers from Iran moved on than of those from Mainland China; the ranges do not overlap.', '从伊朗出发的研究者，去第三国的比例高于从中国大陆出发的，两个估计范围不重叠。'],
   [to('Iran', ['US']), '', ''],
 ];
 for (const [read, en, zh] of FINDINGS) test(`the finding: ${en || 'none for one figure'}`, async () => {
@@ -109,6 +113,11 @@ test('a place without a starting country: the view of the place, and each countr
   assert.deepEqual([answer.title, answer.view.show, buttons.length], ['Canada, by starting country', 'from:ca', 13]);
   assert.equal((await conversation.open(buttons.find((b) => b.view.origin === 'in'), 'en')).title, 'From India: Canada');
 });
+test('nothing read: the 13 countries lead to the place the question names, if it names one that has figures', async () => {
+  const leads = async (question) => new Set((await turn(question, [], 'r_start')).answer.body.find((b) => b.buttons).buttons.map((b) => b.view.show));
+  for (const [question, show] of [['Would someone like me stay in Canada?', 'dest:ca'], ['像我这样的人会留在加拿大吗？', 'dest:ca'], ['Would I stay in the U.S.?', 'dest:us'], ['Would it be fine for us?', 'dest'], ['Would I stay in Canada or in Germany?', 'dest'], ['Would I stay in Bhutan?', 'dest']])
+    assert.deepEqual([...await leads(question)], [show], question);
+});
 test('too few people: the count and the minimum, no rate, and steps that have one', async () => {
   const { text, answer } = await turn('From China to Denmark, 6 or more years?', [to('China', ['Denmark'], { stay: 'long6' })], 's1');
   assert.match(text, /Too few people in the sample for a rate, 6 or more years in Denmark: from Mainland China \(\d+ people\)\. A rate needs 60\./);
@@ -159,7 +168,8 @@ test("a partner's words are shown as its own, and an id in them is not a figure"
   const { answer } = await turn('Open calls?', [], 'It has 3 open calls.', { partners: [PARTNER] });
   assert.equal(answer.title, 'Opportunity Compass answered');
   assert.deepEqual(answer.body[0], { partner: PARTNER });
-  assert.ok(!answer.body.some((b) => b.lines));
+  assert.deepEqual([answer.body.length, answer.rest], [1, false]);           // the box, and nothing after it but the fixed line
+  assert.equal((await turn('Open calls?', [], '', { partners: [{ ...PARTNER, text: '' }] })).answer.body[1].text, REPLIES.r_about.en.text);   // no answer from there: what can be asked here
 });
 test('"nothing was sent" is said only when nothing was sent', async () => {
   assert.equal((await turn('Open calls?', [], '', { declined: true })).answer.declined, SAY.en.declined);
