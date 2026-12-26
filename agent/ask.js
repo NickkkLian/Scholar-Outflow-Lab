@@ -216,9 +216,9 @@ async function paint() {
 
   if (running) {
     paintTrail(running.question);
-    headline.textContent = view ? title(Atlas.lang(), view) : running.asking ? w('asking', running.asking) : w('reading');
+    headline.textContent = running.consent ? running.consent.name : view ? title(Atlas.lang(), view) : running.asking ? w('asking', running.asking) : w('reading');
     const done = running.read.map((t) => title(Atlas.lang(), t)), now = running.asking ? [...done, w('asking', running.asking)] : [...done, done.length ? w('writing') : w('reading')];
-    steps.replaceChildren(...now.map((text, i) => make('li', i < now.length - 1 ? { 'data-done': '' } : {}, text))); steps.hidden = false;
+    steps.replaceChildren(...now.map((text, i) => make('li', i < now.length - 1 ? { 'data-done': '' } : {}, text))); steps.hidden = !!running.consent;
     if (running.consent) notes.append(consentCard(running.consent));
   } else if (turn) {
     paintTrail(turn.question);
@@ -277,20 +277,22 @@ function basis() {
 
 // The map starts under the words, and no pill lies on another, on the words or outside the page: measured, not guessed.
 function fit() {
-  box.style.removeProperty('--qa-shift-px'); box.style.removeProperty('min-height');
+  for (const name of ['--qa-shift-px', '--qa-low', 'min-height']) box.style.removeProperty(name);
   if (box.hidden) return;
   if (wide.matches) {
     const top = box.getBoundingClientRect().top, low = (examples.hidden ? form : examples).getBoundingClientRect().bottom - top, own = !box.dataset.qaView;
-    const shift = Math.max(0, Math.round(low - map.offsetTop - map.offsetHeight * 0.05)), panel = box.querySelector('.comparison');
-    box.style.setProperty('--qa-shift-px', `${shift}px`);
-    box.style.minHeight = `${Math.round(Math.max(map.offsetTop + shift + map.offsetHeight * (own ? 1.56 : 1.08), panel.offsetTop + panel.offsetHeight + map.offsetHeight * 0.2))}px`;
+    const shift = Math.max(0, Math.round(low - map.offsetTop - map.offsetHeight * 0.05)), panel = box.querySelector('.comparison'), chart = box.classList.contains('chart-view');
+    box.style.setProperty('--qa-shift-px', `${shift}px`); box.style.setProperty('--qa-low', `${Math.round(low + 24)}px`);
+    box.style.minHeight = `${Math.round(chart ? panel.offsetTop + panel.offsetHeight + 24 : Math.max(map.offsetTop + shift + map.offsetHeight * (own ? 1.56 : 1.08), panel.offsetTop + panel.offsetHeight + map.offsetHeight * 0.2))}px`;
   }
   placePills();
 }
 const SIDES = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 function placePills() {
-  const area = map.getBoundingClientRect(), panel = wide.matches ? box.querySelector('.comparison').getBoundingClientRect().left - 8 : innerWidth - 16, placed = [];
-  const origin = map.querySelector('.qa-origin')?.getBoundingClientRect(); if (origin) placed.push({ x: origin.left - area.left, y: origin.top - area.top, w: origin.width, h: origin.height });
+  // Where the map will stand: on a wide page it is still gliding there when this runs.
+  const { left: mapLeft, width: mapWidth, height: mapHeight, top: mapTop } = map.getBoundingClientRect();
+  const area = { left: mapLeft, width: mapWidth, height: mapHeight, top: wide.matches ? box.getBoundingClientRect().top + map.offsetTop + (parseFloat(box.style.getPropertyValue('--qa-shift-px')) || 0) : mapTop }, panel = wide.matches ? box.querySelector('.comparison').getBoundingClientRect().left - 8 : innerWidth - 16, placed = [];
+  const origin = map.querySelector('.qa-origin')?.getBoundingClientRect(); if (origin) placed.push({ x: origin.left - area.left, y: origin.top - mapTop, w: origin.width, h: origin.height });
   // The lower edge of the field as it stands in the page (on a phone it sticks to the top while the page scrolls).
   const above = box.querySelector('.atlas-title').getBoundingClientRect().bottom + parseFloat(getComputedStyle(form).marginTop) + form.offsetHeight + (examples.hidden ? 0 : examples.offsetHeight + 12);
   const left = 16 - area.left, right = panel - area.left, top = above + 4 - area.top, bottom = area.height;
@@ -378,7 +380,7 @@ box.addEventListener('click', (e) => {
 box.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.qa-row')) { e.preventDefault(); select(e.target.dataset.fig); } });
 for (const type of ['pointerover', 'focusin']) box.addEventListener(type, (e) => hover(e.target.closest('[data-fig]')?.dataset.fig));
 box.addEventListener('pointerleave', () => hover(null));
-addEventListener('resize', fit);
+addEventListener('resize', fit); document.fonts.ready.then(fit);
 
 // ---------- start ----------
 (async () => {

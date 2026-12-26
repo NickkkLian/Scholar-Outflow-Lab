@@ -49,7 +49,7 @@
 .qa-history span { font: 400 calc(12 * var(--u))/1.35 var(--body); color: var(--muted); }
 .atlas-title .qa-asked { flex: 1 1 calc(200 * var(--u)); min-width: 0; margin: 0; font: 400 calc(14 * var(--u))/1.45 var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atlas-title .qa-answer { margin: calc(12 * var(--u)) 0 0; max-width: calc(680 * var(--u)); font: 400 calc(15 * var(--u))/1.7 var(--body); color: var(--text); animation: qa-in var(--dur-base) var(--ease-out); }
-.atlas-title .is-stale { color: var(--muted); }
+.atlas-title .qa-body .is-stale, .atlas-title .qa-finding.is-stale { color: var(--muted); }
 .qa-body ul { padding-left: calc(20 * var(--u)); }
 .qa-body p + p { margin-top: calc(6 * var(--u)); }
 .qa-notes { display: grid; gap: calc(12 * var(--u)); margin: calc(8 * var(--u)) 0 0; max-width: calc(640 * var(--u)); }
@@ -121,6 +121,8 @@ span.qa-pin { display: inline-flex; align-items: center; font-weight: 700; }
   .atlas.has-qa[data-qa-view] .selected-origin { display: none; }
   .atlas.has-qa .atlas-title { max-width: 60%; }
   .qa-examples { max-width: 60%; }
+  /* the page's wide chart lies over the map from a fixed height; it starts under the words now */
+  #finding.has-qa.chart-view .comparison { top: var(--qa-low); }
 }
 @media (max-width:1100px) and (min-width:701px) {
   .atlas.has-qa .map { position: relative; top: auto; margin-top: calc(24 * var(--u)); }
