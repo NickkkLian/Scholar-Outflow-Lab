@@ -61,8 +61,9 @@ The next steps under an answer and the three examples are addresses of the atlas
 
 **What it needs.** Nothing. A question goes through [`relay/`](relay/README.md), a small server that passes it to Claude
 Haiku 5.5 and stores neither question nor answer. The relay slows down a visitor in a rush and stops at a fixed sum for
-all visitors together. A model key of the visitor's own is optional: it stays in the browser, and the questions then go to the provider
-the visitor picks and not through the relay. The atlas works without any of this, also when the assistant does not start.
+all visitors together. A model key of the visitor's own is optional: it stays in the browser, and the questions then go
+to the provider the visitor picks and not through the relay. The atlas works without any of this, also when the assistant
+does not start.
 
 **Other sites.** The assistant is published for the open agentic web ([agentic-web](https://github.com/cognizant-ai-labs/agentic-web)):
 [`agent-manifest.json`](agent-manifest.json) names it, and agents of other sites can use the same five reads. They get
@@ -103,6 +104,7 @@ The atlas itself, its data and its six views are older. New since then:
 | Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa, de618a5, d565431 |
 | Dec 26 | Ranges for returned, both countries and moved on, worked out by the page | cd297a4 |
 | Dec 26 | A count of places and a place in the ranking name their starting country and length of stay; the date of a data file names its country | e06aef8, a7019d0 |
+| Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee |
 
 The files in `data/` did not change.
 
