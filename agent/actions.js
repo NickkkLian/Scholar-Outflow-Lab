@@ -6,7 +6,7 @@ const { wording } = globalThis.AtlasShared;
 
 const text = (description, maxLength = 80) => ({ type: 'string', minLength: 1, maxLength, description });
 const list = (description) => ({ type: 'array', maxItems: 13, items: { type: 'string', minLength: 1, maxLength: 80 }, description });
-const stay = { type: 'string', enum: STAYS, description: 'How long the researchers were abroad: long = 4 or more years (the default), long6 = 6 or more, short = 2 to 3, all = any length.' };
+const stay = { type: 'string', enum: STAYS, description: 'How long the researchers were abroad: long = 4 or more years (the default: leave stay out when the visitor names no length), long6 = 6 or more, short = 2 to 3, all = any length.' };
 const outcome = { type: 'string', enum: OUTCOMES, description: `Where they were last affiliated. ${OUTCOMES.map((o) => `${o}: ${wording.en.legend[o]}`).join('; ')}. Default stay, also for a visitor who does not want to go back; the others only when the visitor asks for them.` };
 const origin = text('The country where the researchers started publishing: its English name, also when it may not be covered.');
 
