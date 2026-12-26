@@ -28,10 +28,10 @@ direction, not absolute percentages: each origin's sample frame differs (see [Ho
 ## What's on the site
 
 The site opens on a map comparing four origins, read from the published JSON. Map, Chart and Table share the same
-duration controls, and **Compare all origins and destinations** opens the full comparison. Below the map sit six research views, an
-origin picker and the methodology, each with its own hash link.
+duration controls, and **Compare all origins and destinations** opens the full comparison. Below the map sit an
+origin picker and six views, Methodology among them, each with its own hash link.
 
-The **Origin Compare** view puts the same destination side by side across origins; the table above is its United
+The **Origin comparison** view puts the same destination side by side across origins; the table above is its United
 States column for stays of four or more years. The direction holds across the shared destinations. Each origin's
 sample is "people who once published under that country's affiliation", which is why only relative levels and
 direction are comparable.
