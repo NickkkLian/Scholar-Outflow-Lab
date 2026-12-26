@@ -43,19 +43,19 @@ answer becomes the page's opening view: map, rows, chart and table show what was
 holds that view, and a link to it opens without any model. **Download data** saves the rows of that view, each with its
 sample size and range. When a route has too few people for a rate, the page shows that route with its count and no rate.
 
-**The model never writes a figure.** When it reads the atlas it gets short ids (`f1`, `f2`) and what each one stands
-for, not the values. It writes the id where a figure belongs, and the site's code puts in the value with its sample
-size and range. The sentence at the top of an answer, for instance that a larger share stayed in Canada or that the
-ranges overlap and the order is not settled, is written by code from the ranges. Before anything is shown, the whole
-answer of the model goes through [`agent/guard.js`](agent/guard.js) and [`agent/claims.js`](agent/claims.js).
+**No word written by the model reaches the visitor.** The model reads the question, reads the atlas and answers with ids:
+which figures, which passages about the data, which next steps, which ready reply, and in which order. It never gets a
+value. [`agent/conversation.js`](agent/conversation.js) takes the ids that the page gave out in this conversation, drops
+the rest of the model's text, and the site's code writes the answer from the files in `data/`. The one exception is the
+line that the conformance check of agentic-web asks a site's model to repeat: a text that is exactly that marker is shown.
 
-| Kept by code, each with tests | Not promised |
+| Kept by code | Not promised |
 |---|---|
-| Every rate in an answer comes from the files in `data/`, with its sample size, its range where the files have one, its place, starting country and length of stay | The model can choose the wrong place or length of stay; the answer says which one it shows |
-| A sentence in which the model writes a quantity itself, in digits or in words, is removed, and the answer says so | The number words are lists for English and Chinese and a few for other European languages. Another way to write a number can be missing from them |
-| A sentence in which the model compares, grades, explains or recommends, or puts a figure beside the wrong place, is removed. Let through are offers ("a longer stay?"), the reason why there is no figure, and what the atlas does not cover | These are lists of words too. A plain sentence without them, such as "Researchers settle in Canada", is shown and can be wrong |
-| Too small a sample, a country that is not covered, visas and personal chances: code answers "Not in this data" with the reason | |
-| What another site answers is shown as that site's words, never as a figure of this atlas | Whether that answer is right |
+| Every sentence and every figure of an answer is the site's own, whatever the model returns. Other words stand only in the visitor's own question and in the marked box with another site's answer | That the model understood the question. The answer names the starting country, the place and the length of stay it is about |
+| A share is called larger only when the two estimated ranges do not overlap | That another site's answer is right |
+| Every answer says "Nothing here is about visas or one person's chances." | |
+
+The next steps under an answer and the three examples are addresses of the atlas, so they work without a model.
 
 **What it needs.** Asking needs a model key of the visitor's own. It stays in the browser, and the questions go to the
 model provider the visitor picks. Without a key the atlas works as before, and also when the assistant does not start.
@@ -66,12 +66,14 @@ is not deployed.
 [`agent-manifest.json`](agent-manifest.json) names it, and agents of other sites can use the same five reads. They get
 finished quotes, each figure with its sample size, range and link; how such a site words its answer is up to that site.
 For open research calls the assistant can ask [Opportunity Compass](https://opportunity-compass.github.io/), and only
-after the visitor has seen the exact words it would get.
+after the visitor agreed. That site gets the visitor's question as it was typed. While a question runs, the page reaches
+its own site, the visitor's model provider and a site the visitor said yes to, and no other.
 
 ```
 agent/readings.js, ledger.js        the five reads, and the ids handed out in a conversation
-agent/guard.js, claims.js           what may be shown of the model's text
-agent/finding.js, say.js            the sentences that code writes
+agent/conversation.js               from the ids of the model to an answer
+agent/finding.js, say.js, steps.js  every sentence of an answer, and the next steps
+agent/reach.js                      which sites the page may reach while a question runs
 agent/ask.js, ask.css               the question box and the answer on the map
 agent/download.js                   the rows of a view as a CSV file
 scholar_outflow_lab.hocon           the assistant's instructions; source of scholar_outflow_lab.network.json
@@ -92,10 +94,11 @@ The atlas itself, its data and its six views are older. New since then:
 | Nov 12 to Dec 25 | README and page text made plainer; when the data was harvested | f541c16, f08e78f, c039175 |
 | Dec 26 | One file for names and wording, minimum samples read from the data, links that move the atlas | af495f3 |
 | Dec 26 | The assistant: five reads, the published network, the question box | 3ea1844 |
-| Dec 26 | The guard, and the finding written by code | 4d4e563, 72c8765, cce50c9 |
+| Dec 26 | The finding written by code; a first check of the model's sentences, since replaced | 4d4e563, 72c8765, cce50c9 |
 | Dec 26 | The same reads for agents of other sites | 7192f6d |
-| Dec 26 | The relay, code and tests | 6a69509 |
+| Dec 26 | The relay, code and tests | 6a69509, 707c9d9 |
 | Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf, 9a0562c |
+| Dec 26 | No word of the model is shown: it returns ids, the page writes the answer; next steps as buttons | df6b56a, 0e7c1aa |
 
 The files in `data/` did not change.
 
@@ -233,8 +236,9 @@ node tests/agent/break.mjs
 ```
 
 The assistant and the relay. The answers to 20 questions are compared with values that a separate Python script takes
-from the data files; the guard meets a scripted model that misbehaves on purpose. The second command takes out one part
-of the guard or of the relay's limits at a time — 26 breaks — and each must turn a test red.
+from the data files. Texts of a model that misbehaves, and random mixtures of ids, words and HTML, must not change one
+word of an answer. The second command breaks one part of the assistant or of the relay at a time, and each break must turn
+a test red.
 
 ## Data and license
 
