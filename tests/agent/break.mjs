@@ -1,5 +1,5 @@
-// Proves that the tests in this folder can fail: one part of the guard taken out at a time, in a copy, and the tests
-// have to turn red.   node tests/agent/break.mjs   Exit 0 only if every break is caught.
+// Proves that the tests of the assistant and of the relay can fail: one part taken out at a time, in a copy, and the
+// tests have to turn red.   node tests/agent/break.mjs   Exit 0 only if every break is caught.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,20 +22,24 @@ const BREAKS = [
   ['the model sees the values', 'agent/ledger.js', 'const row = { id: ids[i],', 'const row = { id: ids[i], value: f.value,'],
   ['no minimum sample', 'agent/readings.js', 'else if (country.strata[stay].n < floor)', 'else if (false)'],
   ['the wrong length of stay', 'agent/readings.js', 'figure(data, c.strata[stay], stay, outcome, {', "figure(data, c.strata.long, stay, outcome, {"],
+  ['the relay takes no worst case first', 'relay/budget.js', "await this.storage.put('spent', spent + worstCase);", ''],
+  ['the relay lets calls overlap', 'relay/budget.js', 'const result = this.queue.then(change);', 'const result = change();'],
+  ['the relay takes too little', 'relay/relay.js', 'nano(bytes + OVERHEAD, PRICE.input)', 'nano(bytes / 4, PRICE.input)'],
+  ['the relay answers any site', 'relay/relay.js', '!origins.includes(origin)', 'false'],
   ['no caution between starting countries', 'agent/conversation.js', '.size > 1 ? wording[lang].caution : null', '.size > 99 ? wording[lang].caution : null'],
 ];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-break-'));
 let missed = 0;
 try {
-  for (const name of ['agent', 'data', 'tests', 'atlas-shared.js']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
-  const run = () => spawnSync(process.execPath, ['--test', 'tests/agent/answers.test.mjs', 'tests/agent/guard.test.mjs'], { cwd: dir, encoding: 'utf8' });
-  if (run().status !== 0) { console.log('The tests fail before anything is broken.'); missed++; }
+  for (const name of ['agent', 'data', 'relay', 'runtime', 'tests', 'atlas-shared.js']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
+  const run = (file = '') => spawnSync(process.execPath, ['--test', ...(file.startsWith('relay') ? ['relay/relay.test.mjs'] : ['tests/agent/answers.test.mjs', 'tests/agent/guard.test.mjs'])], { cwd: dir, encoding: 'utf8' });
+  if (run().status !== 0 || run('relay').status !== 0) { console.log('The tests fail before anything is broken.'); missed++; }
   else for (const [label, file, from, to] of BREAKS) {
     const at = path.join(dir, file), text = fs.readFileSync(at, 'utf8');
     if (text.split(from).length !== 2) { console.log(`MISSING  ${label}: the text to break is not in ${file} exactly once`); missed++; continue; }
     fs.writeFileSync(at, text.replace(from, () => to));
-    const result = run(), red = (result.stdout.match(/^ℹ fail (\d+)/m) || [])[1];
+    const result = run(file), red = (result.stdout.match(/^ℹ fail (\d+)/m) || [])[1];
     fs.writeFileSync(at, text);
     if (result.status === 0) missed++;
     console.log(`${result.status === 0 ? 'NOT CAUGHT' : 'caught    '} ${label}${red ? ` (${red} tests red)` : ''}`);
