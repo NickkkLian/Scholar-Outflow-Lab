@@ -440,6 +440,7 @@ table.data th.num button{justify-content:flex-end;width:100%}
 
 <script src="appearance.js?v=3.2.0"></script>
 <script src="map.js?v=3.2.0"></script>
+<script src="atlas-shared.js"></script>
 <script>
 /* ── i18n ─────────────────────────────────────────────────────────────
    Default is English; the toggle persists in localStorage.
@@ -453,61 +454,18 @@ table.data th.num button{justify-content:flex-end;width:100%}
 const LANG_KEY = 'sol-lang';
 let LANG = localStorage.getItem(LANG_KEY) || 'en';
 
-// English field label (as stored by compute.py / venues.py) -> the Chinese label the 中文 mode shows.
-const FIELD_ZH = {
-  'Arts & Humanities':'人文艺术','Immunology & Microbiology':'免疫微生物','Veterinary':'兽医',
-  'Agricultural & Biological Sciences':'农业生物','Decision Sciences':'决策科学','Chemistry':'化学',
-  'Chemical Engineering':'化工','Medicine':'医学','Health Professions':'卫生职业','Dentistry':'口腔',
-  'Business & Management':'商管','Earth & Planetary Sciences':'地球科学','Engineering':'工程','Psychology':'心理学',
-  'Nursing':'护理','Mathematics':'数学','Materials Science':'材料','Physics & Astronomy':'物理天文',
-  'Environmental Science':'环境科学','Biochemistry & Genetics':'生化遗传','Social Sciences':'社会科学',
-  'Neuroscience':'神经科学','Economics & Finance':'经济金融','Energy':'能源','Pharmacology & Toxicology':'药学',
-  'Computer Science':'计算机','Other':'其他'
-};
-// Old deep links carry the Chinese label (#inst?field=医学); read them as the English one.
-const FIELD_FROM_ZH = Object.fromEntries(Object.entries(FIELD_ZH).map(([en, zh]) => [zh, en]));
-// Keyed by a stable prefix of the Chinese sentence emitted by compute.py, so a
-// wording tweak upstream degrades to showing the original text instead of lying.
-const CAVEAT_EN = [
-  ['学术履历代理指标','A proxy built from academic affiliation records — not official visa/immigration statistics, and not immigration or legal advice'],
-  ['只覆盖在 OpenAlex','Covers only researchers with authorship records in OpenAlex — not representative of students or skilled migrants overall'],
-  ['样本框是「曾在来源国机构署名发表」','The sample frame is people who once published under an origin-country affiliation — those who left before ever publishing at home are simply not in it'],
-  ['「留下」= 最后已知署名机构','"Stayed" means the last known affiliation is in that country — it does not mean a work permit or permanent residency'],
-  ['「双挂」= 末位同时挂','"Dual" means the final affiliations span both the destination and the origin; very common among Chinese researchers, kept separate so neither side is inflated'],
-  ['只统计到达年','Only arrivals early enough to allow a 5-year observation window are counted'],
-  ['在目的机构须跨 ≥2 个年份','An affiliation must span ≥2 calendar years to count as "arrived"; 2–3-year stints are mostly visiting scholars — always read with the stay-length strata'],
-  ['起步那年就已挂在该国','People already affiliated with the destination in their first year are not counted as movers — otherwise lifelong locals would look like migrants who stayed'],
-  ['机构由 OpenAlex 从署名字符串','Institutions are parsed by OpenAlex from affiliation strings; filtered through a ROR + output whitelist, but mismatches remain'],
-  ['榜单含高校与研究所','The board includes universities and research institutes (CAS / CNRS / NIH / Academia Sinica etc.). Institute records are noisier — see the whitelist notes in the repo'],
-  ['学科取自作者最高频 topic','Field labels come from each author\'s most frequent OpenAlex topic and are coarse — much of computer science lands under "Engineering", so the CS slice under-covers institutions; a classification artifact, not a data gap'],
-  ['绝对值会随口径漂移','Absolute values drift with sampling choices — only compare institutions/countries against each other'],
-];
+// Names, their Chinese forms, the caveats' translations, the outcome and stay-length wording and the rounding stand in
+// atlas-shared.js, because the assistant (agent/) and the shared reads (bridge/) use the same ones.
+const {FIELD_ZH, FIELD_FROM_ZH, countryIn, fieldIn, caveatIn, wording} = AtlasShared;
 const NOTE_EN = [
   ['只收录产出 ≥2000 篇','Only venues with ≥2,000 indexed works are included'],
   ['只收录 h-index ≥5','Only venues with h-index ≥5 — without the floor, uncited trade magazines flood in and dilute every percentile line'],
   ['分级 V1–V4','V1–V4 are within-field h-index percentiles; comparing h-index across fields is meaningless, so there is no site-wide banding'],
   ['OA / DOAJ 标记','OA / DOAJ flags are informational only and say nothing about APC costs'],
 ];
-// ISO code -> the Chinese name the 中文 mode shows. A code not listed here shows as the upper-case code, as it
-// did when the data files stored Chinese (compute.py had no Chinese name for it either).
-const COUNTRY_ZH = {
-  us:'美国',gb:'英国',ca:'加拿大',au:'澳大利亚',de:'德国',fr:'法国',jp:'日本',sg:'新加坡',hk:'中国香港',tw:'中国台湾',mo:'中国澳门',kr:'韩国',
-  nl:'荷兰',ch:'瑞士',se:'瑞典',it:'意大利',es:'西班牙',be:'比利时',dk:'丹麦',no:'挪威',fi:'芬兰',at:'奥地利',ie:'爱尔兰',nz:'新西兰',
-  il:'以色列',ru:'俄罗斯',in:'印度',br:'巴西',za:'南非',pt:'葡萄牙',pl:'波兰',cz:'捷克',sa:'沙特',ae:'阿联酋',my:'马来西亚',th:'泰国',
-  cn:'中国大陆',ir:'伊朗',tr:'土耳其',mx:'墨西哥',gr:'希腊',hu:'匈牙利',cl:'智利',ar:'阿根廷',vn:'越南',id:'印尼',ph:'菲律宾',pk:'巴基斯坦',
-  eg:'埃及',ng:'尼日利亚'
-};
-let dnEN = null; try { dnEN = new Intl.DisplayNames(['en'], {type:'region'}); } catch(e){}
-
-// A record whose code compute.py has no label for carries the bare upper-case code; English asks Intl for a name.
-const enCountry = (cc, name) => {
-  const code = String(cc).toUpperCase();
-  if(name === code){ try { const n = dnEN && dnEN.of(code); if(n && n !== code) return n; } catch(e){} }
-  return name;
-};
-const country = (cc, name) => LANG === 'en' ? enCountry(cc, name) : (COUNTRY_ZH[cc] || String(cc).toUpperCase());
-const field = f => LANG === 'en' ? f : (FIELD_ZH[f] || f);
-const caveat = c => LANG === 'en' ? ((CAVEAT_EN.find(([p]) => c.startsWith(p)) || [,c])[1]) : c;
+const country = (cc, name) => countryIn(LANG, cc, name);
+const field = f => fieldIn(LANG, f);
+const caveat = c => caveatIn(LANG, c);
 const vnote = n => LANG === 'en' ? ((NOTE_EN.find(([p]) => n.startsWith(p)) || [,n])[1]) : n;
 const vtype = t => LANG === 'en' ? ({'期刊':'Journal','会议':'Conference'}[t] || t) : t;
 
@@ -518,13 +476,13 @@ en: {
   skip:'Skip to content',
   fEyebrow:'The finding', fTitle:'US stay rates after 4+ years, by origin',
   fLede:'Researchers who started publishing at home, then spent 4+ years in the US. Stay rate: final affiliations include the US but not the origin country.',
-  fLimit:'Only relative levels and direction compare: sample frames differ by origin. Do not compare absolute percentages. Academic affiliations, not residency or visa statistics.',
+  fLimit:wording.en.caution,
   fWhole:'Four final-affiliation outcomes · one whole = 100%',
   fOut:{stay:'Stayed · destination, no origin',dual:'Both countries · destination + origin',ret:'Returned · origin, no destination',onward:'Onward · neither; third country'},
   fCta:'Compare all origins and destinations', fLoading:'Loading the four origins…', fFail:m=>`The headline figures could not be loaded (${m}). The rest of the page does not depend on them.`, tryAgain:'Try again',
   cmpChartTitle:(dest,s)=>`Stay rate in ${dest} by starting country · ${s}`, cmpChartDest:'Destination', cmpChartAxis:'The bar shows the stay rate. The line shows its estimated range (95% confidence interval): wider means less certain. Ordered by stay rate.',
   hAboutT:'About this data', hAbout:'Every number is computed by scripts/compute.py from OpenAlex authorship records (CC0) and served as static JSON; nothing is modelled or estimated by hand. The pipeline, its tests and the three corrections that made the numbers self-consistent are in the repository.',
-  hNvT:'Not verified here', hNv:'Not visa or immigration statistics and not advice. The sample frame excludes anyone who left before publishing at home; "stayed" means the last known affiliation, not residency. Institutions are parsed from affiliation strings and some mismatches remain; field labels are coarse. Absolute values drift with sampling choices.',
+  hNvT:'Not verified here', hNv:wording.en.notHere,
   hSrcT:'Source', hSrc:'MIT · data OpenAlex, CC0 · built by Nick Lian',
   origin:'Origin', langBtn:'中文',
   tabs:{match:'Path finder',country:'Destinations',inst:'Institutions',compare:'Origin comparison',venue:'Venues',doc:'Methodology'},
@@ -536,9 +494,9 @@ en: {
     Full definitions on the Methodology page.`,
   loading:'Loading data…', loadFail:(m)=>`Failed to load data: ${m} (serve over http locally, e.g. python3 -m http.server)`,
   cmpFail:(names,m)=>`Could not load ${names} (${m}). The table compares every origin, so it waits for all of them.`,
-  strata:{short:'2–3 yrs (mostly visiting)',long:'≥4 yrs (default)',long6:'≥6 yrs',all:'Any length'},
-  out:{stay:'Stayed',dual:'Both countries',ret:'Returned',onward:'Onward'},
-  legend:{stay:'Stayed (final affiliation only in destination)',dual:'Both countries (origin and destination)',ret:'Returned (only origin)',onward:'Onward (third country)'},
+  strata:wording.en.strata,
+  out:wording.en.out,
+  legend:wording.en.legend,
   stayLen:'Stay length',
   lMField:'My field', lMCountry:'Destination', lMKind:'Institution type', lMStratum:'Planned stay',
   kindOpts:['Universities + institutes','Universities only','Institutes only'],
@@ -583,7 +541,7 @@ en: {
   matchShown:(shown,n)=>`Showing ${shown} of ${n} institutions, ordered by the cautious estimate.`,
   matchSummary:(f,c,s,n,thin)=>`<b>${esc(f)} · ${esc(c)} · ${esc(s)}</b>
     ${n === 1 ? '1 qualifying institution' : n + ' qualifying institutions'}${thin ? ` — ${thin} of them under 40 people, so their intervals are wide` : ''}.
-    These records describe <b>where sampled researchers last worked</b>. They do not predict where you will end up.`,
+    ${wording.en.noForecast}`,
   fieldScoped:' · field-scoped', stayed:'Stayed',
   drawerClose:'Close',
   secStrata:'Outcomes by length of stay', secField:s=>`By field (current stratum · ${s})`, secFieldPlain:'By field',
@@ -601,13 +559,13 @@ zh: {
   skip:'跳到正文',
   fEyebrow:'核心发现', fTitle:'在美国待满 4 年后，各起点的留下率',
   fLede:'在本国起步发表、之后在美国待满 4 年及以上的研究者。留下率：最后已知署名包含美国、不含来源国的比例。',
-  fLimit:'只比较相对高低与方向：各来源国的样本框不同，不比较绝对百分比。学术署名是代理指标，不是居留或签证统计。',
+  fLimit:wording.zh.caution,
   fWhole:'四种末位署名去向 · 合计 100%',
   fOut:{stay:'留下 · 有目的国、无来源国',dual:'双挂 · 目的国与来源国',ret:'回流 · 有来源国、无目的国',onward:'转道 · 两国均无、在第三国'},
   fCta:'对比全部来源和目的地', fLoading:'正在载入四个起点的数据…', fFail:m=>`核心数字载入失败（${m}）。页面其余部分不受影响。`, tryAgain:'重试',
   cmpChartTitle:(dest,s)=>`${dest} 的留下率 · 按起点 · ${s}`, cmpChartDest:'目的国', cmpChartAxis:'实心条表示留下率，横线表示估计范围（95% 置信区间）；范围越宽，结果越不确定。按留下率排序。',
   hAboutT:'关于这些数据', hAbout:'每个数字都由 scripts/compute.py 从 OpenAlex 署名记录（CC0）算出，以静态 JSON 提供；没有人工估算或建模。流水线、测试与让数字自洽的三处口径修正都在仓库里。',
-  hNvT:'这里没有核实的', hNv:'不是签证或移民统计，也不构成建议。样本框不含本科即出国、在国内没发过论文的人；「留下」指最后已知任职机构，不等于居留身份。机构从署名字符串解析，仍有错配；学科标签很粗。绝对值随口径漂移。',
+  hNvT:'这里没有核实的', hNv:wording.zh.notHere,
   hSrcT:'来源', hSrc:'MIT · 数据 OpenAlex，CC0 · Nick Lian 制作',
   origin:'起点', langBtn:'EN',
   tabs:{match:'路径匹配',country:'目的国',inst:'高校榜',compare:'来源对比',venue:'期刊会议',doc:'口径'},
@@ -618,9 +576,9 @@ zh: {
     完整口径见「口径」页。`,
   loading:'载入数据中…', loadFail:(m)=>`数据载入失败：${m}（本地需用 http 打开，例如 python3 -m http.server）`,
   cmpFail:(names,m)=>`${names} 的数据没载入（${m}）。这张表要比较所有起点，所以会等它们都到齐。`,
-  strata:{short:'2–3 年（多为访问）',long:'≥4 年（默认）',long6:'≥6 年',all:'不限'},
-  out:{stay:'留下',dual:'两国任职',ret:'回流',onward:'转道'},
-  legend:{stay:'留下（末位只在目的国）',dual:'两国任职（来源国和目的国）',ret:'回流（末位只在来源国）',onward:'转道（去了第三国）'},
+  strata:wording.zh.strata,
+  out:wording.zh.out,
+  legend:wording.zh.legend,
   stayLen:'停留时长',
   lMField:'我的学科', lMCountry:'想去', lMKind:'机构类型', lMStratum:'打算待',
   kindOpts:['高校 + 研究所','只看高校','只看研究所'],
@@ -663,7 +621,7 @@ zh: {
   matchShown:(shown,n)=>`显示 ${n} 所中的前 ${shown} 所，按较谨慎的估计排序。`,
   matchSummary:(f,c,s,n,thin)=>`<b>${esc(f)} · ${esc(c)} · ${esc(s)}</b>
     共 ${n} 所达标机构${thin ? `，其中 ${thin} 所样本不足 40 人，区间会很宽` : ''}。
-    这里记录的是<b>样本中研究者最后在哪里任职</b>，不能预测你个人的去向。`,
+    ${wording.zh.noForecast}`,
   fieldScoped:' · 已按学科细分', stayed:'留下',
   drawerClose:'关闭',
   secStrata:'各停留时长下的去向', secField:s=>`按学科（当前分层 · ${s}）`, secFieldPlain:'按学科',
@@ -682,15 +640,15 @@ const t = k => T[LANG][k];
 const VIEWS = ['match','country','inst','compare','venue','doc'];
 const [hashView, hashQuery] = location.hash.slice(1).split('?');
 // the rest of a deep link (#inst?kind=edu&q=toronto, #venue?type=journal …) is applied once, after the first data load
-const HASH_STATE = new URLSearchParams(hashQuery || '');
-const S = {data:null, venues:null, origin:(/^[a-z]{2}$/.test(HASH_STATE.get('origin') || '') ? HASH_STATE.get('origin') : 'cn'), originList:null, allData:{}, cmpDest:null,
+let HASH_STATE = new URLSearchParams(hashQuery || '');
+const S = {data:null, venues:null, origin:(/^[a-z]{2}$/.test(HASH_STATE.get('origin') || '') ? HASH_STATE.get('origin') : 'cn'), originList:null, allData:{}, cmpDest:null, picked:[],
            view: VIEWS.includes(hashView) ? hashView : 'match', stratum:'long', sortKey:'stay', sortDir:-1,
            fCountry:'', fField:'', fKind:'', q:'',
            mField:'', mCountry:'', mKind:'', mStratum:'long',
            vField:'', vType:'', vQ:'', vSortKey:'h', vSortDir:-1, cSortKey:null, cSortDir:0};
 const OUT_KEYS = [['stay','var(--o-stay)'],['dual','var(--o-dual)'],['ret','var(--o-ret)'],['onward','var(--o-onward)']];
 const sampleSize = n => LANG==='en' ? 'Sample: '+n.toLocaleString('en-US') : '样本：'+n.toLocaleString('en-US')+' 人';
-const pc = v => v==null ? '—' : (v*100).toFixed(1)+'%';
+const pc = AtlasShared.percent;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // meta.origin_name arrives in English from the data files; display per language.
 const originName = m => country(m.origin, m.origin_name);
@@ -750,12 +708,13 @@ function renderCountries(){
   const g = document.getElementById('country-grid');
   const rows = S.data.countries
     .map(c => ({c, s:c.strata[S.stratum]}))
-    .filter(x => x.s && x.s.n >= 60)
+    .filter(x => x.s && x.s.n >= S.data.meta.min_n_country)
     // Default sort is sample size, not stay rate: small-n countries (n<150) have
     // noisy rates, and letting them top the board treats noise as a conclusion.
-    .sort((a,b) => b.s.n - a.s.n);
+    // Destinations named in the link (dest=ca,de) come first and are marked.
+    .sort((a,b) => S.picked.includes(b.c.cc) - S.picked.includes(a.c.cc) || b.s.n - a.s.n);
   g.innerHTML = rows.map(({c,s}) => `
-    <div class="c-card">
+    <div class="c-card"${S.picked.includes(c.cc) ? ' aria-current="true"' : ''}>
       <div class="c-head"><h2>${esc(country(c.cc, c.name))}</h2>
         <span class="n">${sampleSize(s.n)}${s.n < 150 ? t('smallN') : ''}</span></div>
       ${stackBar(s)}
@@ -829,6 +788,7 @@ function syncHash(){
   const q = new URLSearchParams();
   if(S.origin !== 'cn') q.set('origin', S.origin);
   if(S.stratum !== 'long' && ['country','inst','compare'].includes(S.view)) q.set('stratum', S.stratum);
+  if(S.view === 'country' && S.picked.length) q.set('dest', S.picked.join());
   if(S.view === 'inst'){ if(S.fKind) q.set('kind', S.fKind); if(S.fCountry) q.set('country', S.fCountry); if(S.fField) q.set('field', S.fField); if(S.q) q.set('q', S.q); }
   if(S.view === 'venue'){ if(S.vField) q.set('field', S.vField); if(S.vType) q.set('type', S.vType); if(S.vQ) q.set('q', S.vQ); }
   // Path Finder's four questions, the compare chart's destination and the open institution belong to the view too
@@ -847,6 +807,7 @@ function applyHashState(){
   const g = k => HASH_STATE.get(k) || '';
   if(['short','long','long6','all'].includes(g('stratum'))) S.stratum = g('stratum');
   const set = (id, v) => { const el = document.getElementById(id); if(el){ el.value = v; return el.value; } return v; };
+  if(S.view === 'country') S.picked = g('dest').split(',').filter(cc => /^[a-z]{2}$/.test(cc));
   if(S.view === 'inst'){ S.fKind = set('f-kind', g('kind')); S.fCountry = set('f-country', g('country')); S.fField = set('f-field', FIELD_FROM_ZH[g('field')] || g('field')); S.q = set('f-q', g('q')); }
   if(S.view === 'venue'){ S.vType = set('v-type', g('type')); S.vQ = set('v-q', g('q')); S.vField = FIELD_FROM_ZH[g('field')] || g('field'); if(S.venues) S.vField = set('v-field', S.vField); }
   if(S.view === 'match'){ S.mField = set('m-field', FIELD_FROM_ZH[g('field')] || g('field')); S.mCountry = set('m-country', g('dest')); S.mKind = set('m-kind', g('kind'));
@@ -1067,7 +1028,7 @@ function renderCompare(){
     const cells = list.map(o => {
       const c = (S.allData[o.cc].countries || []).find(x => x.cc === dc);
       const st = c && c.strata[k];
-      return (st && st.n >= 60) ? {name: c.name, ...st} : null;
+      return (st && st.n >= S.allData[o.cc].meta.min_n_country) ? {name: c.name, ...st} : null;
     });
     if(cells.filter(Boolean).length >= 2){
       const vals = cells.filter(Boolean).map(c => c.stay);
@@ -1536,6 +1497,7 @@ document.getElementById('lang-btn').onclick = () => {
   LANG = LANG === 'en' ? 'zh' : 'en';
   localStorage.setItem(LANG_KEY, LANG);
   applyChrome();
+  document.dispatchEvent(new Event('atlas-language'));
   if(S.data){
     initFilters();
     stratumSeg(document.getElementById('seg-stratum'));
@@ -1563,17 +1525,13 @@ function loadOrigin(cc){
   const ld = document.getElementById('loading');
   ld.hidden = false; delete ld.dataset.err;
   ld.textContent = t('loading');
-  return fetch(`data/data-${cc}.json`).then(r => {
-    if(!r.ok) throw new Error(`data-${cc}.json ${r.status}`);
-    return r.json();
-  }).then(d => {
+  return loadData(cc).then(d => {
     S.data = d;
     S.origin = cc;
-    S.allData[cc] = d;
     d.meta.origin_name_disp = originName(d.meta);
     // Filters picked for the previous origin may not exist in the new data;
     // reset them so the page doesn't go silently blank.
-    S.fCountry = S.fField = S.fKind = S.q = S.mField = S.mCountry = S.mKind = '';
+    S.fCountry = S.fField = S.fKind = S.q = S.mField = S.mCountry = S.mKind = ''; S.picked = [];
     ['f-kind','m-kind'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
     ld.hidden = true;
     stratumSeg(document.getElementById('seg-stratum'));
@@ -1594,8 +1552,28 @@ function loadOrigin(cc){
   });
 }
 
+// Moves the page to one of its own links (#compare?dest=us), the way a fresh visit to that link opens it. With push it is
+// a new step in the browser's history, so Back returns to what the visitor had. Back, Forward and an edited address
+// come through here too.
+function openLink(hash, push){
+  const [view, query] = hash.slice(1).split('?');
+  if(push) history.pushState(null, '', hash);
+  if(document.getElementById('drawer').classList.contains('open')){ document.getElementById('drawer').classList.remove('open'); pageParts().forEach(el => { el.inert = false; }); S.openInst = null; }
+  HASH_STATE = new URLSearchParams(query || '');
+  S.view = VIEWS.includes(view) ? view : 'match';
+  S.stratum = S.mStratum = document.getElementById('m-stratum').value = 'long';
+  S.sortKey = 'stay'; S.sortDir = -1; S.vSortKey = 'h'; S.vSortDir = -1; S.cSortKey = null; S.cSortDir = 0;
+  S.cmpDest = null; S.cmpDestPicked = false;
+  const asked = HASH_STATE.get('origin'), sel = document.getElementById('origin-sel');
+  sel.value = (S.originList || []).some(o => o.cc === asked) ? asked : 'cn';
+  return loadOrigin(sel.value);
+}
+window.addEventListener('popstate', () => openLink(location.hash));
+// What the assistant (agent/) uses of this page; the page itself does not need the assistant.
+window.Atlas = {lang: () => LANG, loadData, openLink, origins: () => ORIGINS.then(() => S.originList)};
+
 // Origin list: the switcher only shows with more than one origin.
-fetch('data/origins.json').then(r => r.ok ? r.json() : null).then(m => {
+const ORIGINS = fetch('data/origins.json').then(r => r.ok ? r.json() : null).then(m => {
   const list = (m && m.origins) || [];
   S.originList = list;
   if(list.length > 1){

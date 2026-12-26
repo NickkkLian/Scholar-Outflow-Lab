@@ -11,6 +11,7 @@ const context = vm.createContext({
   }},
   country:(cc, name) => name,
 });
+vm.runInContext(fs.readFileSync(new URL('../atlas-shared.js', import.meta.url), 'utf8') + 'const {wording} = AtlasShared;', context);
 vm.runInContext(page.slice(page.indexOf('const T = {'), page.indexOf('function renderCountries()')), context);
 vm.runInContext(page.slice(page.indexOf('const FINDING_ORIGINS ='), page.indexOf('/* ── compare chart:')), context);
 const data = Object.fromEntries(['ir','in','br','cn'].map(cc => [cc, JSON.parse(fs.readFileSync(new URL(`../data/data-${cc}.json`, import.meta.url)))]));
