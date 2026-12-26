@@ -40,7 +40,8 @@ direction are comparable.
 
 A question box under the headline takes a question in English or Chinese, such as "From Iran: Canada or Germany?". The
 answer becomes the page's opening view: map, rows, chart and table show what was asked, the address in the browser
-holds that view, and a link to it opens without any model.
+holds that view, and a link to it opens without any model. **Download data** saves the rows of that view, each with its
+sample size and range. When a route has too few people for a rate, the page shows that route with its count and no rate.
 
 **The model never writes a figure.** When it reads the atlas it gets short ids (`f1`, `f2`) and what each one stands
 for, not the values. It writes the id where a figure belongs, and the site's code puts in the value with its sample
@@ -52,7 +53,7 @@ answer of the model goes through [`agent/guard.js`](agent/guard.js) and [`agent/
 |---|---|
 | Every rate in an answer comes from the files in `data/`, with its sample size, its range where the files have one, its place, starting country and length of stay | The model can choose the wrong place or length of stay; the answer says which one it shows |
 | A sentence in which the model writes a quantity itself, in digits or in words, is removed, and the answer says so | The number words are lists for English and Chinese and a few for other European languages. Another way to write a number can be missing from them |
-| A sentence in which the model compares, grades, explains or recommends, or puts a figure beside the wrong place, is removed | These are lists of words too. A plain sentence without them, such as "Researchers settle in Canada", is shown and can be wrong |
+| A sentence in which the model compares, grades, explains or recommends, or puts a figure beside the wrong place, is removed. Let through are offers ("a longer stay?"), the reason why there is no figure, and what the atlas does not cover | These are lists of words too. A plain sentence without them, such as "Researchers settle in Canada", is shown and can be wrong |
 | Too small a sample, a country that is not covered, visas and personal chances: code answers "Not in this data" with the reason | |
 | What another site answers is shown as that site's words, never as a figure of this atlas | Whether that answer is right |
 
@@ -72,6 +73,7 @@ agent/readings.js, ledger.js        the five reads, and the ids handed out in a 
 agent/guard.js, claims.js           what may be shown of the model's text
 agent/finding.js, say.js            the sentences that code writes
 agent/ask.js, ask.css               the question box and the answer on the map
+agent/download.js                   the rows of a view as a CSV file
 scholar_outflow_lab.hocon           the assistant's instructions; source of scholar_outflow_lab.network.json
 bridge/                             the reads for agents of other sites
 runtime/                            the runtime of agentic-web, unchanged
@@ -90,10 +92,10 @@ The atlas itself, its data and its six views are older. New since then:
 | Nov 12 to Dec 25 | README and page text made plainer; when the data was harvested | f541c16, f08e78f, c039175 |
 | Dec 26 | One file for names and wording, minimum samples read from the data, links that move the atlas | af495f3 |
 | Dec 26 | The assistant: five reads, the published network, the question box | 3ea1844 |
-| Dec 26 | The guard, and the finding written by code | 4d4e563, 72c8765 |
+| Dec 26 | The guard, and the finding written by code | 4d4e563, 72c8765, cce50c9 |
 | Dec 26 | The same reads for agents of other sites | 7192f6d |
 | Dec 26 | The relay, code and tests | 6a69509 |
-| Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf |
+| Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf, 9a0562c |
 
 The files in `data/` did not change.
 
@@ -232,7 +234,7 @@ node tests/agent/break.mjs
 
 The assistant and the relay. The answers to 20 questions are compared with values that a separate Python script takes
 from the data files; the guard meets a scripted model that misbehaves on purpose. The second command takes out one part
-of the guard or of the relay's limits at a time — 21 breaks — and each must turn a test red.
+of the guard or of the relay's limits at a time — 26 breaks — and each must turn a test red.
 
 ## Data and license
 
