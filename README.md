@@ -36,6 +36,67 @@ States column for stays of four or more years. The direction holds across the sh
 sample is "people who once published under that country's affiliation", which is why only relative levels and
 direction are comparable.
 
+## Ask the atlas
+
+A question box under the headline takes a question in English or Chinese, such as "From Iran: Canada or Germany?". The
+answer becomes the page's opening view: map, rows, chart and table show what was asked, the address in the browser
+holds that view, and a link to it opens without any model.
+
+**The model never writes a figure.** When it reads the atlas it gets short ids (`f1`, `f2`) and what each one stands
+for, not the values. It writes the id where a figure belongs, and the site's code puts in the value with its sample
+size and range. The sentence at the top of an answer, for instance that a larger share stayed in Canada or that the
+ranges overlap and the order is not settled, is written by code from the ranges. Before anything is shown, the whole
+answer of the model goes through [`agent/guard.js`](agent/guard.js) and [`agent/claims.js`](agent/claims.js).
+
+| Kept by code, each with tests | Not promised |
+|---|---|
+| Every rate in an answer comes from the files in `data/`, with its sample size, its range where the files have one, its place, starting country and length of stay | The model can choose the wrong place or length of stay; the answer says which one it shows |
+| A sentence in which the model writes a quantity itself, in digits or in words, is removed, and the answer says so | The number words are lists for English and Chinese and a few for other European languages. Another way to write a number can be missing from them |
+| A sentence in which the model compares, grades, explains or recommends, or puts a figure beside the wrong place, is removed | These are lists of words too. A plain sentence without them, such as "Researchers settle in Canada", is shown and can be wrong |
+| Too small a sample, a country that is not covered, visas and personal chances: code answers "Not in this data" with the reason | |
+| What another site answers is shown as that site's words, never as a figure of this atlas | Whether that answer is right |
+
+**What it needs.** Asking needs a model key of the visitor's own. It stays in the browser, and the questions go to the
+model provider the visitor picks. Without a key the atlas works as before, and also when the assistant does not start.
+[`relay/`](relay/README.md) is a small server that would let visitors ask without a key, up to 10 US dollars in all; it
+is not deployed.
+
+**Other sites.** The assistant is published for the open agentic web ([agentic-web](https://github.com/cognizant-ai-labs/agentic-web)):
+[`agent-manifest.json`](agent-manifest.json) names it, and agents of other sites can use the same five reads. They get
+finished quotes, each figure with its sample size, range and link; how such a site words its answer is up to that site.
+For open research calls the assistant can ask [Opportunity Compass](https://opportunity-compass.github.io/), and only
+after the visitor has seen the exact words it would get.
+
+```
+agent/readings.js, ledger.js        the five reads, and the ids handed out in a conversation
+agent/guard.js, claims.js           what may be shown of the model's text
+agent/finding.js, say.js            the sentences that code writes
+agent/ask.js, ask.css               the question box and the answer on the map
+scholar_outflow_lab.hocon           the assistant's instructions; source of scholar_outflow_lab.network.json
+bridge/                             the reads for agents of other sites
+runtime/                            the runtime of agentic-web, unchanged
+relay/                              the optional server, not deployed
+```
+
+After a change of the `.hocon` file or of `bridge/`, build with the `agentify-website` skill of agentic-web:
+`node scripts/build_network.mjs <site>/scholar_outflow_lab.hocon --manifest <site>/agent-manifest.json`.
+
+## What is new since Nov 11, 2026
+
+The atlas itself, its data and its six views are older. New since then:
+
+| Date | What | Commits |
+|---|---|---|
+| Nov 12 to Dec 25 | README and page text made plainer; when the data was harvested | f541c16, f08e78f, c039175 |
+| Dec 26 | One file for names and wording, minimum samples read from the data, links that move the atlas | af495f3 |
+| Dec 26 | The assistant: five reads, the published network, the question box | 3ea1844 |
+| Dec 26 | The guard, and the finding written by code | 4d4e563, 72c8765 |
+| Dec 26 | The same reads for agents of other sites | 7192f6d |
+| Dec 26 | The relay, code and tests | 6a69509 |
+| Dec 26 | An answer as the atlas's opening view, on the map | bd1a37d, d643faf |
+
+The files in `data/` did not change.
+
 ## How it's computed
 
 | Term | Definition |
@@ -164,7 +225,17 @@ The first runs the renderer, pipeline and published-data tests; the second break
 number at a time — 13 mutations — and each must turn its test red. What each layer checks is in
 [DOCS.md](DOCS.md#tests).
 
+```bash
+node --test "tests/agent/*.test.mjs" relay/relay.test.mjs   # Node.js 22 and Python 3
+node tests/agent/break.mjs
+```
+
+The assistant and the relay. The answers to 20 questions are compared with values that a separate Python script takes
+from the data files; the guard meets a scripted model that misbehaves on purpose. The second command takes out one part
+of the guard or of the relay's limits at a time — 21 breaks — and each must turn a test red.
+
 ## Data and license
 
-Code: MIT. Data: [OpenAlex](https://openalex.org), CC0 public domain.
+Code: MIT. Data: [OpenAlex](https://openalex.org), CC0 public domain. `runtime/` is part of agentic-web, under the
+Apache License 2.0 ([text](runtime/LICENSE.txt)).
 This project does not provide immigration, legal or financial advice.
