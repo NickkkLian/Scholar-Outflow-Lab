@@ -59,17 +59,17 @@ line that the conformance check of agentic-web asks a site's model to repeat: a 
 
 The next steps under an answer and the three examples are addresses of the atlas, so they work without a model.
 
-**What it needs.** Asking needs a model key of the visitor's own. It stays in the browser, and the questions go to the
-model provider the visitor picks. Without a key the atlas works as before, and also when the assistant does not start.
-[`relay/`](relay/README.md) is a small server that would let visitors ask without a key, up to 10 US dollars in all; it
-is not deployed.
+**What it needs.** Nothing. A question goes through [`relay/`](relay/README.md), a small server that passes it to Claude
+Haiku 5.5 and stores neither question nor answer. The relay slows down a visitor in a rush and stops at a fixed sum for
+all visitors together. A model key of the visitor's own is optional: it stays in the browser, and the questions then go to the provider
+the visitor picks and not through the relay. The atlas works without any of this, also when the assistant does not start.
 
 **Other sites.** The assistant is published for the open agentic web ([agentic-web](https://github.com/cognizant-ai-labs/agentic-web)):
 [`agent-manifest.json`](agent-manifest.json) names it, and agents of other sites can use the same five reads. They get
 finished quotes, each figure with its sample size, range and link; how such a site words its answer is up to that site.
 For open research calls the assistant can ask [Opportunity Compass](https://opportunity-compass.github.io/), and only
 after the visitor agreed. That site gets the visitor's question as it was typed. While a question runs, the page reaches
-its own site, the visitor's model provider and a site the visitor said yes to, and no other.
+its own site, the relay or the visitor's own model provider, and a site the visitor said yes to, and no other.
 
 ```
 agent/readings.js, ledger.js        the five reads, and the ids handed out in a conversation
@@ -81,7 +81,7 @@ agent/download.js                   the rows of a view as a CSV file
 scholar_outflow_lab.hocon           the assistant's instructions; source of scholar_outflow_lab.network.json
 bridge/                             the reads for agents of other sites
 runtime/                            the runtime of agentic-web, unchanged
-relay/                              the optional server, not deployed
+relay/                              the server that lets visitors ask without a key
 ```
 
 After a change of the `.hocon` file or of `bridge/`, build with the `agentify-website` skill of agentic-web:
@@ -169,7 +169,7 @@ board). The Methodology page on the site links all of them.
 | Data | OpenAlex REST API, CC0 | Free, no key; 1,000 requests/day on the free tier |
 | Processing | Python 3 standard library only | Nothing to install |
 | Front end | Static HTML, CSS and vanilla JS with local fonts | Mobile-first, dark-mode aware, bilingual, deploys straight to GitHub Pages |
-| Hosting | GitHub Pages from `main` | The computed JSON sits in `data/` beside the page; no server |
+| Hosting | GitHub Pages from `main` | The computed JSON sits in `data/` beside the page. The only server is the assistant's relay, on Cloudflare Workers |
 | Automation | launchd + a shell script | Harvested within the daily quota; since every origin is in, the weekly run only recomputes. See [DOCS.md](DOCS.md#automation-and-what-it-learned-the-hard-way) |
 
 ```

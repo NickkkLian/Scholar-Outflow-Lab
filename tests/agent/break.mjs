@@ -12,6 +12,7 @@ const BREAKS = [
   ['the text of the model is shown', 'agent/conversation.js', 'para(marker),', "para(marker || String(text ?? '')),"],
   ['the marker may be any code', 'agent/conversation.js', 'Stage1-[a-z0-9]{6}-done$/', 'Stage1-.*$/'],
   ['an id nobody gave out passes', 'agent/ledger.js', '.filter((id) => this.entries.has(id) || Object.hasOwn(REPLIES, id))', ''],
+  ['a reply that is only talked about is given', 'agent/ledger.js', " || !answered || !id.startsWith('r_')", ' || true'],
   ['a name the model wrote comes back in a reason', 'agent/conversation.js', '.map((r) => inVisitorsWords(r, question))', ''],
   ['the model sees the values', 'agent/ledger.js', "id: ids[i], what:", "id: ids[i], value: f.value, what:"],
   ['the model sees the counts', 'agent/ledger.js', "{ ...p, value: '…' }", 'p'],
@@ -34,6 +35,8 @@ const BREAKS = [
   ['a range is as wide as the share is large', 'agent/readings.js', 'p * (1 - p) / n', 'p / n'],
   ['"returned" is said with the words of "stayed"', 'agent/finding.js', '[did, at] = DID[lang][outcome]', '[did, at] = DID[lang].stay'],
   ['the atlas talks after the answer of another site', 'agent/conversation.js', 'const answered = partners.some((p) => p.text);', 'const answered = false;'],
+  ['two reads, and the view of the wrong one', 'agent/conversation.js', 'rates.every((id) => turn.ids.includes(id))', 'false'],
+  ['the hour of a visitor is told as the end of the free questions', 'agent/reach.js', "? 'hour' : 'total'", "? 'total' : 'total'"],
   ['the place the question names is lost', 'agent/conversation.js', 'await this.#placeIn(question)', 'undefined'],
   // whose count, whose date
   ['a count without its starting country and length of stay', 'agent/say.js', "destinations: (v, p) => `For ${researchers('en', p)}, ${v}", 'destinations: (v, p) => `${v}'],

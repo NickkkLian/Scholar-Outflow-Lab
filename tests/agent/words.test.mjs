@@ -36,7 +36,12 @@ function foreign(answer, question) {
   const asked = new Set(words(question));
   return visible(answer).filter((s) => s.includes(CANARY) || words(s).some((w) => !(asked.has(w) || KNOWN.has(w) || (/^\p{N}/u.test(w) && NUMBERS.has(w)))));
 }
-const idsOnly = (text, known) => (String(text).match(/(?<![A-Za-z0-9])(?:[a-z]\d{1,4}|r_[a-z]+)(?![A-Za-z0-9])/g) || []).filter((id) => known.has(id)).join(' ');
+// The ids and nothing else. Where a line holds ids alone, a reply named in the middle of other words is only talked about.
+function idsOnly(text, known) {
+  const ID = /(?<![A-Za-z0-9])(?:[fps]\d{1,4}|r_[a-z]+)(?![A-Za-z0-9])/g, lines = String(text).split('\n'), alone = (line) => ID[Symbol.match](line) && !/[\p{L}\p{N}]/u.test(line.replaceAll(ID, ''));
+  const given = lines.some(alone);
+  return lines.flatMap((line) => (line.match(ID) || []).filter((id) => known.has(id) && !(given && id.startsWith('r_') && !alone(line)))).join(' ');
+}
 
 const READS = {
   iran: [['compare_destinations', { origin: 'Iran', destinations: ['Canada', 'Germany'] }]],

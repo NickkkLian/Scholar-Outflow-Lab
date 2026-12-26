@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Conversation, asText } from '../../agent/conversation.js';
-import { Reach } from '../../agent/reach.js';
+import { Reach, allowance } from '../../agent/reach.js';
 import { REPLIES, SAY } from '../../agent/say.js';
 import { EXAMPLES } from '../../agent/steps.js';
+import { relay } from '../../relay/relay.js';
 import { source, turn } from './helpers.mjs';
 
 const to = (origin, destinations, more = {}) => ['compare_destinations', { origin, destinations, ...more }];
@@ -125,6 +126,36 @@ test('why an institution is not listed: the minimum is counted on 4 or more year
     assert.match((await turn('机构', [read], '')).text, /至少有 25 人在那里工作 4 年以上/);
   }
   for (const { cc } of await source.origins()) assert.ok((await source.load(cc)).institutions.every((it) => it.strata.long.n >= 25), cc);
+});
+
+test('a reply that the model only talks about before its line of ids is not given', async () => {
+  // What Claude Haiku 5.5 wrote through the relay on Dec 26.
+  const said = "r_elsewhere isn't right here; the atlas has no figure because the sample is too small. I'll answer with the passage and the next steps.\n\np1 s1 s2";
+  const { text, conversation } = await turn('Iran to Portugal, 2-3 years: how many stayed?', [to('Iran', ['Portugal'], { stay: 'short' })], said);
+  assert.doesNotMatch(text, /elsewhere/);
+  assert.deepEqual(conversation.ledger.named(said), ['p1', 's1', 's2']);
+  assert.deepEqual(conversation.ledger.named('I cannot confirm that: r_elsewhere, then [[s1]].'), ['r_elsewhere', 's1']);
+  assert.deepEqual(conversation.ledger.named('Here: s2, not r_about\n**r_none** p1'), ['s2', 'r_none', 'p1']);
+});
+
+test('two figures and two reads: the answer is the read that holds both, with its finding', async () => {
+  const { answer } = await turn('Iran and China in the US', [to('Iran', ['United States']), ['compare_origins', { destination: 'United States', origins: ['Iran', 'China'] }]], 'f1 f2 s6');
+  assert.equal(answer.title, 'United States, by starting country');
+  assert.match(answer.line, /^A larger share .*Iran.*; the ranges do not overlap\.$/);
+});
+test('a passage that answers stands without the general reply beside it', async () => {
+  const { text } = await turn('How many authors were sampled for Russia, and how many moved?', [['about_the_data', { origin: 'Russia' }]], 'r_about p4 p5');
+  assert.match(text, /111,396 authors from Russia were sampled\.\n9,943 of/);
+  assert.doesNotMatch(text, /The atlas shows where researchers/);
+});
+test('the relay in the manifest is the one of wrangler.toml, an own key does not go there, and its two sentences are told apart', async () => {
+  const file = (name) => fs.readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8'), { llm_router: router } = JSON.parse(file('agent-manifest.json')), host = /pattern = "([^"]+)"/.exec(file('relay/wrangler.toml'))[1];
+  assert.deepEqual([router.base_url, router.publisher_funded], [`https://${host}/v1`, true]);
+  assert.notEqual(new URL(router.byok_router).host, host);
+  for (const [said, whose] of [['visitor', 'hour'], ['total', 'total']]) for (const content of ['Iran?', '伊朗？']) {
+    const response = await relay(new Request(`https://${host}/v1/chat/completions`, { method: 'POST', headers: { Origin: 'https://a.example' }, body: JSON.stringify({ messages: [{ role: 'user', content }] }) }), { origins: ['https://a.example'], budget: { take: async () => said } });
+    assert.equal(allowance(await response.text()), whose);
+  }
 });
 
 // ---- always there ----

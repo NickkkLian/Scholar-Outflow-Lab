@@ -7,7 +7,7 @@
 import { Engine } from '../runtime/engine.js';
 import { TraceBus } from '../runtime/trace.js';
 import { getSelectedByokProfile, loadTabByokSetup } from '../runtime/byok.js';
-import { Reach } from './reach.js';
+import { Reach, allowance } from './reach.js';
 import { conversation } from './site-actions.js';
 
 const BASE = new URL('..', import.meta.url).href.replace(/\/$/, '');
@@ -44,7 +44,8 @@ export class Assistant {
     trace.addEventListener('event', ({ detail }) => this.follow(detail));
     this.engine = engine;
     this.hasOwnKey = !!setup.key;
-    this.canAsk = !!setup.key || engine.publisherFundedLLM === true;
+    this.free = engine.publisherFundedLLM === true;   // the relay answers
+    this.canAsk = !!setup.key || this.free;
   }
 
   follow(event) {
@@ -56,7 +57,7 @@ export class Assistant {
     else if (event.respModel === USED_UP) this.usedUp = true;
   }
 
-  // The answer, or {stopped}, or {usedUp}.
+  // The answer, or {stopped}, or {usedUp: 'hour' or 'total'}.
   async ask(question) {
     await this.running;                      // a stopped turn may still be on its way out; its reads are not this turn's
     this.stopper = new AbortController();
@@ -68,7 +69,7 @@ export class Assistant {
     this.running = run.then(() => {}, () => {}).then(() => reach.all());
     try {
       const { text } = await run;
-      if (stopper.signal.aborted || this.usedUp) { engine.history = before; return stopper.signal.aborted ? { stopped: true } : { usedUp: true }; }
+      if (stopper.signal.aborted || this.usedUp) { engine.history = before; return stopper.signal.aborted ? { stopped: true } : { usedUp: allowance(text) }; }
       const answer = await conversation.answer(question, text, { partners: this.partners, declined: this.declined });
       this.remember(question, answer.kept, before);
       return answer;

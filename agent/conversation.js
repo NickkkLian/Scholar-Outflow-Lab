@@ -61,15 +61,15 @@ export class Conversation {
   async answer(question, text, { partners = [], declined = false, lang = langOf(question), turns: read = this.ledger.turn } = {}) {
     const { ledger } = this, say = SAY[lang], ids = ledger.named(text), marker = MARKER.exec(String(text ?? '').trim())?.[0];
     const picked = (type) => ids.filter((id) => ledger.entries.get(id)?.type === type), rates = picked('rate'), turns = this.readings.together(read);
-    // The view: the reading of the first figure named, else the first one with figures, else a route with too few people,
+    // The view: the reading that holds every figure named, else that of the first one, else the first one with figures, else a route with too few people,
     // else, when nothing of the kind was read now, the earlier reading of that figure ("how many people is that?").
-    const holds = (turn) => turn.ids.includes(rates[0]), main = turns.find(holds) || turns.find(rated) || (turns.some(thin) ? undefined : this.earlier.findLast(holds)), seen = main || turns.find(thin);
+    const holds = (turn) => turn.ids.includes(rates[0]), main = turns.find((turn) => rates.length && rates.every((id) => turn.ids.includes(id))) || turns.find(holds) || turns.find(rated) || (turns.some(thin) ? undefined : this.earlier.findLast(holds)), seen = main || turns.find(thin);
     this.earlier.push(...turns.filter(rated));
 
     const refusals = turns.flatMap((t) => t.reading.refusals).filter((r) => r.reason !== 'no_field_sample').map((r) => inVisitorsWords(r, question));
     const uncovered = refusals.find((r) => r.reason === 'origin_not_covered'), passages = picked('passage');
     let reply = ids.find((id) => id in REPLIES);
-    if ((reply === 'r_start' && uncovered) || (reply === 'r_none' && refusals.length)) reply = undefined;   // said already, with the reason
+    if ((reply === 'r_start' && uncovered) || (reply === 'r_none' && refusals.length) || (reply === 'r_about' && passages.length)) reply = undefined;   // said already, with the reason
     if (!ids.length || !(seen || refusals.length || passages.length || reply)) reply = 'r_about';
     const answered = partners.some((p) => p.text);
     if (answered && reply === 'r_about') reply = undefined;                 // what the other site said is the answer

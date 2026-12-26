@@ -16,7 +16,7 @@ import { deleteByokProfile, getSelectedByokProfile, saveTabByokSetup, upsertByok
 const { Atlas, AtlasShared: { countryIn, percent, wording } } = globalThis;
 const WORDS = {
   en: {
-    label: 'Ask the atlas. It answers on the map, and every figure carries its sample size and range.', ask: 'Ask about a country or a university', askShort: 'Ask about a country', next: 'Ask a follow-up', send: 'Ask', stop: 'Stop',
+    label: 'Ask the atlas. It answers on the map, and every figure carries its sample size and range.', free: 'You can ask right away; your own model key is optional.', ask: 'Ask about a country or a university', askShort: 'Ask about a country', next: 'Ask a follow-up', send: 'Ask', stop: 'Stop',
     first: 'US stay rates by origin', earlier: (n) => `Earlier (${n})`, reading: 'Reading the atlas', writing: 'Writing the answer', asking: (name) => `Asking ${name}`,
     moved: 'The map has moved on from this answer.', restore: 'Show the answer’s view', onMap: 'show on the map', openIn: (tab) => `Open in ${tab}`,
     cohort: (o) => `Published in ${o}, then worked abroad. Stayed: affiliated in the destination, not in ${o}.`, cohortAll: 'Published at home, then worked abroad. Stayed: affiliated in the destination, not at home.',
@@ -26,13 +26,13 @@ const WORDS = {
     rest: 'The map shows the atlas’s first view. It does not answer this question.',
     consent: 'Ask another site?', consentText: (name, host) => `${name} (${host}) is not part of this atlas. It would receive only this:`, yes: 'Ask that site', no: 'Do not ask',
     foreign: 'Not this atlas’s data', foreignBy: (host) => `${host} answered`, foreignNone: (host) => `${host} gave no answer.`, foreignFoot: 'This atlas has not checked it.', open: 'Open on their site',
-    key: 'Model key', keyTitle: 'Your own model key', provider: 'Provider', keyField: 'Key', paste: 'Paste the key', save: 'Save', remove: 'Remove', saved: 'Saved in this browser', getKey: 'Get a key',
+    key: 'Model key', keyTitle: 'Your own model key (optional)', provider: 'Provider', keyField: 'Key', paste: 'Paste the key', save: 'Save', remove: 'Remove', saved: 'Saved in this browser', getKey: 'Get a key',
     keyNote: 'Kept in this browser only. It goes to the provider you pick, never to this site.', needsKey: 'Asking needs a model key. The atlas works as before without one.',
-    usedUp: 'The free questions are used up. With your own model key you can keep asking. The atlas works as before without one.',
-    failed: { key: 'The provider did not accept this key.', limit: 'The provider says that this key has no credit left or is asked too often.', other: 'The model service did not answer. Please ask again.' },
+    usedUp: { hour: 'You have used your free questions for this hour. They come back within an hour. With your own model key you can go on now.', total: 'The free questions of this site are used up. With your own model key you can keep asking. The atlas works as before without one.' },
+    failed: { key: 'The provider did not accept this key.', limit: 'The provider says that this key has no credit left or is asked too often.', other: 'The model service did not answer. Please ask again.', free: 'The assistant is not answering right now. Please ask again later, or use your own model key. The atlas works as before.' },
   },
   zh: {
-    label: '向地图提问。答案画在地图上，每个数字都带着样本量和估计范围。', ask: '问一个国家或一所大学', askShort: '问一个国家或一所大学', next: '接着问', send: '提问', stop: '停止',
+    label: '向地图提问。答案画在地图上，每个数字都带着样本量和估计范围。', free: '可以直接提问，自己的模型密钥可填可不填。', ask: '问一个国家或一所大学', askShort: '问一个国家或一所大学', next: '接着问', send: '提问', stop: '停止',
     first: '按来源看美国留任率', earlier: (n) => `之前的 ${n} 个`, reading: '正在读图集', writing: '正在写回答', asking: (name) => `正在问 ${name}`,
     moved: '地图已经离开这条回答的视图。', restore: '回到回答的视图', onMap: '在地图上显示', openIn: (tab) => `在「${tab}」中打开`,
     cohort: (o) => `曾在${o}发表，后来在海外工作。留下：最后任职地在目的地，不在${o}。`, cohortAll: '曾在来源国发表，后来在海外工作。留下：最后任职地在目的地，不在来源国。',
@@ -42,10 +42,10 @@ const WORDS = {
     rest: '地图上是图集的第一个视图，它不回答这个问题。',
     consent: '要问另一个网站吗？', consentText: (name, host) => `${name}（${host}）不属于本图集。它只会收到这一句：`, yes: '问那个网站', no: '不问',
     foreign: '不是本图集的数据', foreignBy: (host) => `${host} 的回答`, foreignNone: (host) => `${host} 没有给出回答。`, foreignFoot: '本图集没有核对。', open: '去对方网站查看',
-    key: '模型密钥', keyTitle: '使用你自己的模型密钥', provider: '服务商', keyField: '密钥', paste: '粘贴密钥', save: '保存', remove: '移除', saved: '已保存在此浏览器', getKey: '获取密钥',
+    key: '模型密钥', keyTitle: '使用你自己的模型密钥（可选）', provider: '服务商', keyField: '密钥', paste: '粘贴密钥', save: '保存', remove: '移除', saved: '已保存在此浏览器', getKey: '获取密钥',
     keyNote: '只保存在这个浏览器里，只发给你选的服务商，不会发给本站。', needsKey: '提问需要一个模型密钥。不填，地图照常可用。',
-    usedUp: '免费提问次数已用完。填入你自己的模型密钥可以继续提问；不填，地图照常可用。',
-    failed: { key: '服务商不接受这个密钥。', limit: '服务商说这个密钥的额度用完了，或者提问太频繁。', other: '模型服务没有回应。请再问一次。' },
+    usedUp: { hour: '你这一小时的免费提问次数已用完，一小时内会恢复。填入自己的模型密钥，现在就可以继续。', total: '本站的免费提问次数已全部用完。填入你自己的模型密钥可以继续提问；不填，地图照常可用。' },
+    failed: { key: '服务商不接受这个密钥。', limit: '服务商说这个密钥的额度用完了，或者提问太频繁。', other: '模型服务没有回应。请再问一次。', free: '助手现在没有回应。请稍后再问，或者填入自己的模型密钥。地图照常可用。' },
   },
 };
 const w = (key, ...args) => { const word = WORDS[Atlas.lang()][key]; return typeof word === 'function' ? word(...args) : word; };
@@ -250,7 +250,7 @@ async function linkedAnswer(state) {
 
 function paintForm(turn) {
   const own = current < 0 && !running && !Atlas.state().show;
-  label.textContent = w('label'); label.hidden = !own || !!notice; input.setAttribute('aria-label', w('label'));
+  label.textContent = w('label') + (assistant.free ? (Atlas.lang() === 'zh' ? '' : ' ') + w('free') : ''); label.hidden = !own || !!notice; input.setAttribute('aria-label', w('label'));
   input.placeholder = own ? w(phone.matches ? 'askShort' : 'ask') : w('next');
   send.textContent = running ? w('stop') : w('send'); send.toggleAttribute('data-stop', !!running);
   for (const [el, words] of [[keyTitle, 'keyTitle'], [providerLabel, 'provider'], [keyLabel, 'keyField'], [save, 'save'], [remove, 'remove'], [keyNote, 'keyNote'], [getKey, 'getKey']]) el.textContent = w(words);
@@ -343,8 +343,8 @@ async function ask(question) {
   try { answer = await assistant.ask(question); } catch (error) { failed = error; console.warn('No answer:', error); }
   if (running !== turn) return;                 // stopped, and perhaps asked something else since
   running = null;
-  if (answer?.usedUp) { notice = ['usedUp']; input.value = question; openKey(true); }
-  else if (failed || !answer || answer.stopped) { const status = failed?.status || failed?.httpStatus; notice = ['failedWith', [401, 403].includes(status) ? 'key' : [402, 429].includes(status) ? 'limit' : 'other']; input.value = question; }
+  if (answer?.usedUp) { notice = ['allowance', answer.usedUp]; unsent = input.value = question; openKey(true); }
+  else if (failed || !answer || answer.stopped) { const status = failed?.status || failed?.httpStatus; notice = ['failedWith', !assistant.hasOwnKey ? 'free' : [401, 403].includes(status) ? 'key' : [402, 429].includes(status) ? 'limit' : 'other']; input.value = question; }
   else return settle(question, answer);
   await paint();
 }
@@ -363,7 +363,7 @@ async function press(step) {
   await settle(step.label, answer);
   trail.querySelector('.qa-back')?.focus({ preventScroll: true });
 }
-for (const lang of ['en', 'zh']) WORDS[lang].failedWith = (kind) => WORDS[lang].failed[kind];
+for (const words of Object.values(WORDS)) Object.assign(words, { failedWith: (kind) => words.failed[kind], allowance: (whose) => words.usedUp[whose] });
 
 form.addEventListener('submit', (e) => { e.preventDefault(); if (running) stop(); else if (input.value.trim()) ask(input.value.trim()); else input.focus(); });
 input.addEventListener('keydown', (e) => {

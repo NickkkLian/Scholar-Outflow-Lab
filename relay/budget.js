@@ -6,7 +6,8 @@
 // 3. The model service fails, or does not say what the call cost: the worst case stays spent. Too much counted, never too little.
 // 4. The relay stops between the call and the bill: the worst case was written to storage before the call.
 // 5. A relay that comes back, or a new release, starts from zero: the sum is read from storage. Nothing here resets it.
-// 6. One visitor uses it all: a number of calls per hour. The address is held in memory for that hour, never written.
+// 6. One visitor uses it all in a rush: a number of calls per hour. The address is held in memory only, never written;
+//    Cloudflare clears the memory after ten quiet seconds, and the count with it. Line 5 does not depend on that.
 //
 // Not handled: a script can claim to come from an allowed site. It then gets what a visitor gets, inside the same limits.
 

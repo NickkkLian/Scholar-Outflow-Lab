@@ -1,6 +1,9 @@
-// While a question runs, the page reaches this site, the visitor's model service and the sites the visitor said yes to,
-// and no other. The runtime runs a partner's published network in the visitor's browser; without this, that network's
+// While a question runs, the page reaches this site, the relay or the visitor's own model service, and the sites the
+// visitor said yes to, and no other. The runtime runs a partner's published network in the visitor's browser; without this, that network's
 // file could name an address on a third site and the page would fetch it.
+// What the relay says when it did not ask the model: is this visitor's hour used up, or the sum for all visitors?
+export const allowance = (said) => /this hour|这一小时/.test(said) ? 'hour' : 'total';
+
 export class Reach {
   constructor(scope = globalThis, here = scope.location?.href) {
     const fetch = scope.fetch.bind(scope);

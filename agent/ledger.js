@@ -22,10 +22,12 @@ export class Ledger {
     return this.ids.get(key);
   }
 
-  // The known ids in a text, in its order. Whatever else the text holds is dropped here and goes nowhere.
+  // The known ids in a text, in its order. Whatever else the text holds is dropped here and goes nowhere. A model that
+  // thinks aloud ("r_none does not fit here") gives its answer on a line of ids alone: a reply counts only there then.
   named(text) {
-    const words = String(text ?? '').match(/(?<![A-Za-z0-9])(?:[fps]\d{1,4}|r_[a-z]+)(?![A-Za-z0-9])/g) || [];
-    return [...new Set(words)].filter((id) => this.entries.has(id) || Object.hasOwn(REPLIES, id));
+    const ID = /(?<![A-Za-z0-9])(?:[fps]\d{1,4}|r_[a-z]+)(?![A-Za-z0-9])/g, lines = String(text ?? '').split('\n').map((line) => ({ ids: line.match(ID) || [], alone: !/[\p{L}\p{N}]/u.test(line.replace(ID, '')) }));
+    const answered = lines.some((line) => line.ids.length && line.alone);
+    return [...new Set(lines.flatMap(({ ids, alone }) => ids.filter((id) => alone || !answered || !id.startsWith('r_'))))].filter((id) => this.entries.has(id) || Object.hasOwn(REPLIES, id));
   }
 
   // Takes a reading in. seen: what the model may see of it.
@@ -40,7 +42,8 @@ export class Ledger {
       passages: passages.map((p, i) => ({ id: passageIds[i], says: passageIn('en', { ...p, value: '…' }) })),
       next_steps: steps.map((s, i) => ({ id: stepIds[i], step: stepLabel('en', s) })),
       no_figure_because: reading.refusals.map((r) => r.reason.replace(/_/g, ' ')),
-      answer_with: 'ids from this result, or a reply id. The page has the values and writes every word.',
+      answer_with: !ids.length && reading.refusals.length ? 'one line of s ids from this result and no other word. The page itself gives the reason why there is no figure.'
+        : 'one line of ids and no other word. First r_none if the question is about a visa, a permit, a job, money or one person’s chances, or r_elsewhere if it brings a number of its own. Then ids from this result. The page has the values and writes every word.',
     };
     return { action, reading, ids, stepIds, seen };
   }
