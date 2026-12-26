@@ -4,9 +4,11 @@
 // What the map shows is one part of the address (readings.js, showOf), so a link, Back and Forward bring a view back
 // without a model. If anything here fails to start, nothing is mounted and the page is as it is without an assistant.
 import { Assistant } from './assistant.js';
+import { csvOf } from './download.js';
 import { finding, title } from './finding.js';
 import { onMap } from './geo.js';
 import { placeName } from './ledger.js';
+import { thinOf } from './readings.js';
 import { SAY, refusalText } from './say.js';
 import { conversation } from './site-actions.js';
 import { deleteByokProfile, getSelectedByokProfile, saveTabByokSetup, upsertByokProfile } from '../runtime/byok.js';
@@ -22,6 +24,8 @@ const WORDS = {
     moved: 'The map has moved on from this answer.', restore: 'Show the answer’s view', also: 'Also read:', openIn: (tab) => `Open in ${tab}`,
     cohort: (o) => `Published in ${o}, then worked abroad. Stayed: affiliated in the destination, not in ${o}.`, cohortAll: 'Published at home, then worked abroad. Stayed: affiliated in the destination, not at home.',
     captionTo: 'Lines locate destinations and carry no volume scale. Affiliation is a proxy for research location.', place: 'Place',
+    people: (n) => `${n} ${n === '1' ? 'person' : 'people'}`, noRate: 'No rate', sample: (n) => `Sample: ${n}`, thin: (floor) => `Too few people: a rate needs ${floor}`,
+    rest: 'The map shows the atlas’s first view. It does not answer this question.',
     consent: 'Ask another site?', consentText: (name, host) => `${name} (${host}) is not part of this atlas. It would receive only this:`, yes: 'Ask that site', no: 'Do not ask',
     foreign: 'Not this atlas’s data', foreignBy: (host) => `${host} answered`, foreignNone: (host) => `${host} gave no answer.`, foreignFoot: 'This atlas has not checked it.', open: 'Open on their site',
     key: 'Model key', keyTitle: 'Your own model key', provider: 'Provider', keyField: 'Key', paste: 'Paste the key', save: 'Save', remove: 'Remove', saved: 'Saved in this browser', getKey: 'Get a key',
@@ -38,6 +42,8 @@ const WORDS = {
     moved: '地图已经离开这条回答的视图。', restore: '回到回答的视图', also: '还读了：', openIn: (tab) => `在「${tab}」中打开`,
     cohort: (o) => `曾在${o}发表，后来在海外工作。留下：最后任职地在目的地，不在${o}。`, cohortAll: '曾在来源国发表，后来在海外工作。留下：最后任职地在目的地，不在来源国。',
     captionTo: '线条只标示目的地，不代表人数。学术署名是科研所在地的代理指标。', place: '地点',
+    people: (n) => `${n} 人`, noRate: '不给比例', sample: (n) => `样本：${n} 人`, thin: (floor) => `人数太少：至少需要 ${floor} 人`,
+    rest: '地图上是图集的第一个视图，它不回答这个问题。',
     consent: '要问另一个网站吗？', consentText: (name, host) => `${name}（${host}）不属于本图集。它只会收到这一句：`, yes: '问那个网站', no: '不问',
     foreign: '不是本图集的数据', foreignBy: (host) => `${host} 的回答`, foreignNone: (host) => `${host} 没有给出回答。`, foreignFoot: '本图集没有核对。', open: '去对方网站查看',
     key: '模型密钥', keyTitle: '使用你自己的模型密钥', provider: '服务商', keyField: '密钥', paste: '粘贴密钥', save: '保存', remove: '移除', saved: '已保存在此浏览器', getKey: '获取密钥',
@@ -75,7 +81,7 @@ const form = make('form', { class: 'qa-form', noValidate: true }, label, make('d
 const turns = [];              // {question, answer, hash, key}; a turn that is still running has no answer yet
 let current = -1;              // the turn on the page; -1: none, the page's own first view or a view from a link
 let running = null;            // {question, read: [turns of the ledger], asking, consent}
-let notice = '', historyOpen = false, selected = null, home = null, painting = 0, unsent = '', over = false;
+let notice = '', historyOpen = false, selected = null, home = null, painting = 0, unsent = '', over = false, showing = null;
 let providers = [], providerForApiKey = () => null;
 const assistant = new Assistant({ onConsent: askConsent, onAsking: (name) => { if (running) { running.asking = name; paint(); } } });
 conversation.onRead = (turn) => { if (running) { running.read.push(turn); paint(); } };
@@ -84,8 +90,15 @@ const viewKey = ({ show, origin, stay }) => [show, String(show).startsWith('from
 function hashOf(view) {
   const { origin } = Atlas.state(), from = view.origin || origin, other = view.stay === 'long' ? '' : view.stay;
   const list = view.kind === 'inst' ? { field: view.field, dest: view.cc, kind: view.only, stay: other } : {};
-  return `#match?${new URLSearchParams(Object.entries({ origin: from === 'cn' ? '' : from, stratum: other, show: view.show, ...list }).filter(([, v]) => v))}`;
+  return `#match?${new URLSearchParams(Object.entries({ origin: from === 'cn' ? '' : from, stratum: other, show: view.show, ...list }).filter(([, v]) => v))}`.replace(/\?$/, '');
 }
+// The page's own first view, with the starting country the visitor has. An answer that has nothing to show stands over it.
+const REST = { stay: 'long', show: '' };
+const shows = (turn) => !!turn && (turn.reading.figures.length > 0 || thinOf(turn.reading).length > 0);
+
+// A country name in Chinese stays on one line.
+const NAMES_ZH = new RegExp(`(${[...new Set(Object.values(AtlasShared.COUNTRY_ZH))].sort((a, b) => b.length - a.length).join('|')})`);
+const tie = (text) => String(text).split(NAMES_ZH).map((part, i) => i % 2 ? make('span', { class: 'qa-name' }, part) : part).filter((part) => part !== '');
 
 // ---------- one figure in a sentence, one pill on the map, one row: the same object ----------
 const amount = (n) => n.toLocaleString('en-US');
@@ -102,11 +115,11 @@ function figure(f, linked) {
 function draw(reading, ids, waiting) {
   undraw();
   const { figures, view } = reading, zh = Atlas.lang(), inst = view.kind === 'inst' || view.kind === 'at', from = view.kind === 'from';
-  const rows = figures.map((f, i) => ({ f, id: ids[i] || `v${i}` })).filter(({ f }) => view.kind !== 'at' || f.outcome === 'stay');
+  const rows = [...figures.map((f, i) => ({ f, id: ids[i] || `v${i}` })).filter(({ f }) => view.kind !== 'at' || f.outcome === 'stay'), ...thinOf(reading).map((f, i) => ({ f, id: `t${i}`, thin: true }))];
   const nameOf = ({ f }) => from ? countryIn(zh, f.origin.cc, f.origin.name) : placeName(zh, f.place) + (f.field && view.kind === 'at' ? ` · ${AtlasShared.fieldIn(zh, f.field)}` : '');
   box.dataset.qaView = inst ? 'inst' : 'dest';
 
-  const centre = from ? figures[0].place : figures[0].origin, middle = onMap(centre.cc) || hubHome.map(Number);
+  const top = rows[0].f, centre = from ? top.place : top.origin, middle = onMap(centre.cc) || hubHome.map(Number);
   hub.setAttribute('cx', middle[0]); hub.setAttribute('cy', middle[1]);
   const ends = [...new Map(rows.map((r) => [from ? r.f.origin.cc : r.f.place.cc, r])).entries()].filter(([cc]) => onMap(cc) && cc !== centre.cc);
   for (const [cc, r] of ends) {
@@ -114,17 +127,21 @@ function draw(reading, ids, waiting) {
     arc.setAttribute('d', `M${from ? `${x} ${y}` : `${ox} ${oy}`}Q${(ox + x) / 2} ${Math.min(oy, y) - 20 - Math.abs(ox - x) * 0.12} ${from ? `${ox} ${oy}` : `${x} ${y}`}`);
     arc.setAttribute('class', waiting ? 'qa-arc is-pending' : 'qa-arc'); routes.insertBefore(arc, hub);
     const place = from ? r.f.origin : r.f.place, words = countryIn(zh, place.cc, place.name);
-    const pill = make(inst ? 'span' : 'button', { class: waiting ? 'origin-label qa-pin is-pending' : 'origin-label qa-pin' }, waiting || inst ? words : `${words} ${percent(r.f.value)}`);
+    const pill = make(inst ? 'span' : 'button', { class: waiting ? 'origin-label qa-pin is-pending' : 'origin-label qa-pin' }, waiting || inst ? words : `${words} ${r.thin ? w('people', amount(r.f.n)) : percent(r.f.value)}`);
     if (!inst) { pill.type = 'button'; pill.setAttribute('aria-pressed', 'false'); pill.dataset.fig = arc.dataset.fig = r.id; }
     pill.dataset.x = x; pill.dataset.y = y; map.append(pill);
   }
   const mark = make('span', { class: 'destination-label qa-origin' }, countryIn(zh, centre.cc, centre.name));
   mark.style.left = `${middle[0] / 10}%`; mark.style.top = `${middle[1] / 4.2}%`; map.append(mark);
 
-  const items = rows.map((r) => ({ name: nameOf(r), s: { ...r.f.shares, n: r.f.n, stay_ci: r.f.range }, outcome: r.f.outcome }));
-  if (waiting) byId('finding-grid').replaceChildren(...items.map(({ name }) => make('div', { class: 'f-row qa-row is-pending' }, make('div', { class: 'f-label' }, make('h2', {}, name)), make('div', { class: 'bar' }), make('div', { class: 'cmp-n' }, '\u00a0'))));
+  const items = rows.filter((r) => !r.thin).map((r) => ({ name: nameOf(r), s: { ...r.f.shares, n: r.f.n, stay_ci: r.f.range }, outcome: r.f.outcome }));
+  if (waiting) byId('finding-grid').replaceChildren(...rows.map((r) => make('div', { class: 'f-row qa-row is-pending' }, make('div', { class: 'f-label' }, make('h2', {}, nameOf(r))), make('div', { class: 'bar' }), make('div', { class: 'cmp-n' }, '\u00a0'))));
   else {
-    byId('finding-grid').innerHTML = items.map((item, i) => Atlas.row(item, `data-fig="${rows[i].id}" aria-pressed="false"`)).join('') + Atlas.axis;
+    byId('finding-grid').innerHTML = items.map((item, i) => Atlas.row(item, `data-fig="${rows[i].id}" aria-pressed="false"`)).join('');
+    // Too few people: the route and the count, an empty bar, no rate.
+    byId('finding-grid').append(...rows.filter((r) => r.thin).map((r) => make('div', { class: 'f-row is-thin', 'data-fig': r.id, 'aria-pressed': 'false', role: 'button', tabIndex: 0 },
+      make('div', { class: 'f-label' }, make('h2', {}, nameOf(r)), make('b', { class: 'mono' }, w('noRate'), ' ', make('small', {}, w('sample', amount(r.f.n))))), make('div', { class: 'bar' }), make('div', { class: 'cmp-n' }, w('thin', r.f.floor)))));
+    if (items.length) byId('finding-grid').insertAdjacentHTML('beforeend', Atlas.axis);
     byId('finding-grid').querySelectorAll('.f-row').forEach((row, i) => {
       const [low, high] = rows[i].f.range || []; row.classList.add('qa-row');
       if (low !== undefined) { row.style.setProperty('--low', `${low * 100}%`); row.style.setProperty('--high', `${high * 100}%`); }
@@ -132,11 +149,11 @@ function draw(reading, ids, waiting) {
   }
   const staying = items.filter((i) => i.outcome === 'stay' && i.s.stay_ci);
   byId('finding-chart').innerHTML = waiting || !staying.length ? '' : `<div class="chart">${Atlas.plot(staying.map(({ name, s }) => ({ name, c: s })))}</div>`;
-  byId('atlas-table').innerHTML = waiting ? '' : Atlas.table(items.map(({ name, s }) => ({ name, s })), w('place'));
-  byId('cohort-definition').textContent = from ? w('cohortAll') : w('cohort', countryIn(zh, figures[0].origin.cc, figures[0].origin.name));
+  byId('atlas-table').innerHTML = waiting ? '' : Atlas.table(rows.map((r) => ({ name: nameOf(r), s: r.thin ? { n: r.f.n, stay: null } : { stay: r.f.shares.stay, n: r.f.n } })), w('place'));
+  byId('cohort-definition').textContent = from ? w('cohortAll') : w('cohort', countryIn(zh, top.origin.cc, top.origin.name));
   if (!from) box.querySelector('.map-caption').textContent = w('captionTo');
   // The panel's button opens the page's own view of the same comparison.
-  const { origin, stay } = { origin: figures[0].origin.cc, stay: figures[0].stay.key };
+  const origin = top.origin.cc, stay = top.stay.key;
   const link = view.kind === 'inst' ? `#inst?${new URLSearchParams(Object.entries({ origin: origin === 'cn' ? '' : origin, stratum: stay === 'long' ? '' : stay, kind: view.only, country: view.cc, field: view.field }).filter(([, v]) => v))}` : reading.link;
   byId('finding-cta').textContent = w('openIn', Atlas.tab(/^#(\w+)/.exec(link)[1])); byId('finding-cta').dataset.link = link;
 }
@@ -160,22 +177,23 @@ const note = (...children) => make('p', { class: 'qa-note' }, ...children);
 const plain = (text, onclick, props = {}) => make('button', { class: 'qa-plain', type: 'button', onclick, ...props }, text);
 
 function writeAnswer(answer, live) {
-  const say = SAY[answer.lang], [main, ...others] = answer.findings, inView = new Set(main?.items.map((i) => i.figure?.id));
+  const say = SAY[answer.lang], [main, ...others] = answer.findings, led = !!main?.view, inView = new Set(main?.items.map((i) => i.figure?.id));
   const paragraphs = []; let list = null;
   for (const { kind, parts } of answer.blocks) {
-    const words = parts.map((p, i) => p.held ? [i ? ' ' : '', make('span', { class: 'fig fig-held' }, say.removed), ' '] : p.figure ? figure(p.figure, live && inView.has(p.figure.id)) : p.text).flat();
+    const words = parts.map((p, i) => p.held ? [i ? ' ' : '', make('span', { class: 'fig fig-held' }, say.removed), ' '] : p.figure ? figure(p.figure, live && inView.has(p.figure.id)) : tie(p.text)).flat();
     if (kind === 'li') { if (!list) paragraphs.push(list = make('ul', { class: 'qa-answer' })); list.append(make('li', {}, ...words)); } else { list = null; paragraphs.push(make('p', { class: 'qa-answer' }, ...words)); }
   }
   // Who was counted comes first, from code, so that no figure stands without its starting country and length of stay.
-  if (main?.who) { if (paragraphs[0]?.localName === 'p') paragraphs[0].prepend(main.who, answer.lang === 'zh' ? '' : ' '); else paragraphs.unshift(make('p', { class: 'qa-answer' }, main.who)); }
-  const refused = answer.refusals.map((text) => make('p', { class: 'qa-answer' }, answer.view || main ? `${say.notInData}${answer.lang === 'zh' ? '' : ' '}${text}` : text));
-  body.replaceChildren(...(answer.view ? [...paragraphs, ...refused] : [...refused, ...paragraphs]));
+  if (main?.who) { if (paragraphs[0]?.localName === 'p') paragraphs[0].prepend(...tie(main.who), answer.lang === 'zh' ? '' : ' '); else paragraphs.unshift(make('p', { class: 'qa-answer' }, ...tie(main.who))); }
+  const refused = answer.refusals.map((text) => make('p', { class: 'qa-answer' }, ...tie(main ? `${say.notInData}${answer.lang === 'zh' ? '' : ' '}${text}` : text)));
+  body.replaceChildren(...(led ? [...paragraphs, ...refused] : [...refused, ...paragraphs]));
   body.lang = line.lang = answer.lang === 'zh' ? 'zh-CN' : 'en';
-  line.textContent = main?.line || ''; line.hidden = !main?.line;
+  line.replaceChildren(...tie(main?.line || '')); line.hidden = !main?.line;
 
   if (answer.covered.length) notes.append(make('div', { class: 'qa-chips' }, answer.covered.map((o) => plain(countryIn(answer.lang, o.cc, o.name), () => open({ kind: 'dest', show: 'dest', origin: o.cc, stay: 'long' })))));
-  if (main && !answer.view) notes.append(...main.items.map((i) => note(i.name)));
-  for (const text of [main?.ordered, answer.caution, ...answer.notes].filter(Boolean)) notes.append(note(text));
+  if (main && !led) notes.append(...main.items.map((i) => note(i.name)));
+  if (!answer.view) notes.append(note(w('rest')));
+  for (const text of [answer.caution, ...answer.notes].filter(Boolean)) notes.append(note(text));
   for (const f of others.filter((o) => o.view)) notes.append(note(w('also'), ' ', plain(f.title, () => open(f.view))));
   for (const p of answer.partners) {
     const host = new URL(p.url).host;
@@ -209,10 +227,11 @@ async function paint() {
   const drawn = !running && state.show ? await conversation.readings.shown(state.show, state) : null;
   if (mine !== painting) return;
   paintForm(turn);
-  const stale = !!turn?.key && !!state.show && turn.key !== viewKey(state), view = running ? running.read.find((t) => t.reading.figures.length) : drawn;
+  const stale = !!turn?.key && !!state.show && turn.key !== viewKey(state), view = running ? running.read.find(shows) : drawn;
   trail.hidden = steps.hidden = line.hidden = true; notes.replaceChildren(); body.replaceChildren(); lede.hidden = true;
   if (notice) notes.append(make('p', { class: 'qa-note qa-limit', role: 'status' }, w(...notice)));
-  if (view?.reading.figures.length) draw(view.reading, view.ids.map((id, i) => id || idOf(view.reading.figures[i])), !!running); else undraw();
+  box.classList.toggle('is-rest', !!turn && !running && !shows(drawn));
+  if (shows(view)) draw(view.reading, view.ids.map((id, i) => id || idOf(view.reading.figures[i])), !!running); else undraw();
 
   if (running) {
     paintTrail(running.question);
@@ -222,23 +241,25 @@ async function paint() {
     if (running.consent) notes.append(consentCard(running.consent));
   } else if (turn) {
     paintTrail(turn.question);
-    headline.textContent = turn.answer.title;
+    headline.replaceChildren(...tie(turn.answer.title));
     writeAnswer(turn.answer, !stale);
+    if (!shows(drawn)) byId('affiliations-title').textContent = w('first');
     for (const el of [line, ...body.children]) el.classList.toggle('is-stale', stale);
     if (stale) notes.append(note(w('moved'), ' ', plain(w('restore'), restore)));
-  } else if (drawn) {                            // a view from a link, or one the reader picked: all of it from code
+  } else if (shows(drawn)) {                            // a view from a link, or one the reader picked: all of it from code
     const lang = Atlas.lang(), f = finding(lang, drawn);
     paintTrail('');
-    headline.textContent = title(lang, drawn);
-    if (f) { line.textContent = f.line; line.hidden = !f.line; body.append(make('p', { class: 'qa-answer' }, f.who)); if (f.ordered) notes.append(note(f.ordered)); }
+    headline.replaceChildren(...tie(title(lang, drawn)));
+    if (f) { line.replaceChildren(...tie(f.line)); line.hidden = !f.line; body.append(make('p', { class: 'qa-answer' }, ...tie(f.who))); }
     if (new Set(drawn.reading.figures.map((x) => x.origin.cc)).size > 1) notes.append(note(AtlasShared.wording[lang].caution));
-    body.append(...drawn.reading.refusals.filter((r) => r.reason !== 'no_field_sample').map((r) => make('p', { class: 'qa-answer' }, refusalText(lang, r))));
+    body.append(...drawn.reading.refusals.filter((r) => r.reason !== 'no_field_sample').map((r) => make('p', { class: 'qa-answer' }, ...tie(refusalText(lang, r)))));
   } else {
     if (over) { over = false; Atlas.redraw(); return; }   // the page writes its own first view, and paint runs again
     lede.hidden = false; basis();
   }
-  over = !!(running || turn || drawn);
-  if (view?.reading.figures.length && !running) { const ids = [...box.querySelectorAll('.qa-row')].map((r) => r.dataset.fig); select(ids.includes(selected) ? selected : ids[0]); }
+  over = !!(running || turn || shows(drawn));
+  showing = running ? null : shows(drawn) ? state : null;
+  if (shows(view) && !running) { const ids = [...box.querySelectorAll('.qa-row')].map((r) => r.dataset.fig); select(ids.includes(selected) ? selected : ids[0]); }
   fit();
 }
 // The id the conversation gave a figure, so that sentence, pill and row are one; a figure nobody asked about has none.
@@ -257,7 +278,7 @@ function paintForm(turn) {
 }
 
 function paintTrail(question) {
-  const at = running ? turns.length : current, before = at > 0 ? turns[at - 1].answer.title : w('first');
+  const at = running ? turns.length : current, last = turns[at - 1], before = at > 0 ? (last.answer.findings.length ? last.answer.title : last.question) : w('first');
   const earlier = turns.map((turn, i) => ({ turn, i })).filter(({ i }) => i !== at).reverse();
   trail.hidden = false;
   trail.replaceChildren(...[
@@ -280,7 +301,7 @@ function fit() {
   for (const name of ['--qa-shift-px', '--qa-low', 'min-height']) box.style.removeProperty(name);
   if (box.hidden) return;
   if (wide.matches) {
-    const top = box.getBoundingClientRect().top, low = (examples.hidden ? form : examples).getBoundingClientRect().bottom - top, own = !box.dataset.qaView;
+    const top = box.getBoundingClientRect().top, low = (examples.hidden ? form : examples).getBoundingClientRect().bottom - top, own = !box.dataset.qaView && !box.classList.contains('is-rest');
     const shift = Math.max(0, Math.round(low - map.offsetTop - map.offsetHeight * 0.05)), panel = box.querySelector('.comparison'), chart = box.classList.contains('chart-view');
     box.style.setProperty('--qa-shift-px', `${shift}px`); box.style.setProperty('--qa-low', `${Math.round(low + 24)}px`);
     box.style.minHeight = `${Math.round(chart ? panel.offsetTop + panel.offsetHeight + 24 : Math.max(map.offsetTop + shift + map.offsetHeight * (own ? 1.56 : 1.08), panel.offsetTop + panel.offsetHeight + map.offsetHeight * 0.2))}px`;
@@ -322,6 +343,12 @@ async function go(i) {
   await move(i < 0 ? home ?? '' : turns[i].hash, i);
   (i < 0 ? input : trail.querySelector('.qa-back'))?.focus({ preventScroll: true });
 }
+// The table of what the map shows; a list out of many comes whole, not only its first ten.
+async function download(state) {
+  const { reading } = await conversation.readings.shown(state.show, state, Infinity), url = URL.createObjectURL(new Blob(['\ufeff', csvOf(reading)], { type: 'text/csv' }));
+  make('a', { href: url, download: `scholar-outflow-${[state.show.startsWith('from') ? '' : state.origin, state.show, state.stay].join('-').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-/, '').slice(0, 80)}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 async function restore() { history.replaceState(stepOf(current), '', turns[current].hash); selected = null; await Atlas.openLink(turns[current].hash); await paint(); trail.querySelector('.qa-back')?.focus({ preventScroll: true }); }
 function stop() { const { question, consent } = running; assistant.stop(); consent?.answer('decline'); running = null; input.value = question; paint(); input.focus(); }
 
@@ -339,10 +366,9 @@ async function ask(question) {
   else {
     home ??= location.hash;
     const here = Atlas.state();
-    turns.push({ question, answer, hash: answer.view ? hashOf(answer.view) : location.hash, key: answer.view ? viewKey({ origin: here.origin, ...answer.view }) : null });
+    turns.push({ question, answer, hash: hashOf(answer.view || REST), key: answer.view ? viewKey({ origin: here.origin, ...answer.view }) : null });
     current = turns.length - 1;
-    if (answer.view) return move(turns[current].hash, current);
-    history.pushState(stepOf(current), '', location.href);
+    return move(turns[current].hash, current);
   }
   await paint();
 }
@@ -372,6 +398,7 @@ document.addEventListener('keydown', (e) => {
   if (!keyBox.hidden) { openKey(false); keyOpen.focus(); } else if (historyOpen) { historyOpen = false; paint().then(() => trail.querySelector('.qa-earlier')?.focus()); }
 });
 box.addEventListener('click', (e) => {
+  if (showing && e.target.closest('#download')) { e.stopPropagation(); download(showing); return; }
   const link = e.target.closest('#finding-cta')?.dataset.link;
   if (link) { e.stopPropagation(); Atlas.openLink(link, stepOf(current)); return; }
   const at = e.target.closest('[data-fig]');

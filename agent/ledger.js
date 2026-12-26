@@ -7,6 +7,8 @@ const { countryIn, fieldIn, percent, stayIn, wording } = globalThis.AtlasShared;
 const number = (n) => n.toLocaleString('en-US');
 const nameOf = (lang, place) => countryIn(lang, place.cc, place.name);
 export const placeName = (lang, place) => place.institution || nameOf(lang, place);
+// "in the United States"
+export const withThe = (lang, name) => lang === 'en' && /^(?:United|Netherlands|Philippines)/.test(name) ? `the ${name}` : name;
 
 // What a count is, in words: for the model without its value, for the reader beside it.
 const COUNTS = {
@@ -18,11 +20,11 @@ const COUNTS = {
     tier: (o, i) => `ranking group of ${i} for researchers from ${o} (R1 highest, R4 lowest)`, rank: (o, i) => `place of ${i} among the institutions listed for ${o}`,
   },
   zh: {
-    origins: () => '个起点', destinations: () => '个样本足够的目的地', institutions: () => '所样本足够的机构',
-    authors_sampled: (o) => `位${o}起点的抽样作者`, movers: (o) => `位${o}起点、后来在境外任职的作者`,
+    origins: () => '个出发国', destinations: () => '个样本足够的目的地', institutions: () => '所样本足够的机构',
+    authors_sampled: (o) => `位从${o}出发的抽样作者`, movers: (o) => `位从${o}出发、后来在境外任职的作者`,
     minimum_country: () => '人：样本不到这个数，国家不出数字', minimum_institution: () => '人：样本不到这个数，机构不出数字',
     years_followed: () => '年：到达之后的观察期', last_arrival: () => '年：计入的最晚到达年份', generated: () => '（数据文件生成日期）',
-    tier: (o, i) => `（${i} 对${o}起点研究者的分组，R1 最高，R4 最低）`, rank: (o, i) => `（${i} 在${o}起点所列机构中的位次）`,
+    tier: (o, i) => `（${i} 在从${o}出发的研究者中的分组，R1 最高，R4 最低）`, rank: (o, i) => `（${i} 在从${o}出发所列机构中的位次）`,
   },
 };
 
@@ -37,9 +39,10 @@ const COMPARED = {
 };
 
 export class Ledger {
-  constructor() { this.entries = new Map(); this.ids = new Map(); this.turn = []; }
+  constructor() { this.entries = new Map(); this.ids = new Map(); this.beginTurn(); }
 
-  beginTurn() { this.turn = []; }
+  // lang: the language the model gets the names of places in, so that its sentences name them as the visitor does.
+  beginTurn(lang = 'en') { this.turn = []; this.lang = lang; }
 
   // The same figure keeps its id through the conversation.
   add(prefix, entry) {
@@ -54,24 +57,25 @@ export class Ledger {
     const counts = [...reading.counts, ...(reading.group ? [{ unit: 'tier', value: reading.group.tier, ...reading.group }, { unit: 'rank', value: reading.group.rank, ...reading.group }] : [])];
     const countIds = counts.map((c) => this.add('n', { type: 'count', link: reading.link, ...c }));
     this.turn.push({ action, reading, ids, countIds });
-    const first = {};
+    const first = {}, [example] = [...ids, ...countIds];
     const view = {
+      ...(example ? { ids: `The page has every value. Where you write [[${example}]], the visitor sees the value of ${example}.` } : {}),
       figures: reading.figures.map((f, i) => {
         const group = action === 'look_up_institution' ? `${f.outcome}${f.field ? ' by field' : ''}` : f.outcome;
-        const row = { id: ids[i], figure: wording.en.legend[f.outcome], researchers_from: countryIn('en', f.origin.cc, f.origin.name), in: placeName('en', f.place), length_of_stay: stayIn('en', f.stay) };
-        if (f.place.institution) row.country = nameOf('en', f.place);
+        const row = { id: ids[i], figure: wording.en.legend[f.outcome], researchers_from: countryIn(this.lang, f.origin.cc, f.origin.name), in: placeName(this.lang, f.place), worked_there_for: stayIn('en', f.stay) };
+        if (f.place.institution) row.country = nameOf(this.lang, f.place);
         if (f.field) row.field = f.field;
         if (first[group]) row.compared_with = { [this.ids.get(JSON.stringify(first[group]))]: COMPARED[comparison(f, first[group])] }; else first[group] = f;
         return row;
       }),
       counts: counts.map((c, i) => ({ id: countIds[i], count: countLabel('en', c) })),
-      not_in_this_data: reading.refusals.map((r) => ({ reason: r.reason.replace(/_/g, ' '), about: about(r) })),
+      not_in_this_data: reading.refusals.map((r) => ({ reason: r.reason.replace(/_/g, ' '), about: about(this.lang, r) })),
     };
-    if (reading.figures.length > 1 && reading.order) view.order = reading.order === 'rate' ? 'highest rate first' : 'highest first, by the cautious end of each range';
+    if (reading.figures.length > 1 && reading.order) view.order = reading.order === 'rate' ? 'highest rate first' : 'highest first, by the low end of each range';
     if (new Set(reading.figures.map((f) => f.origin.cc)).size > 1) view.caution = wording.en.caution;
     if (reading.caveats) {
       view.definitions = [...Object.values(wording.en.legend), ...reading.caveats.map((c) => globalThis.AtlasShared.caveatIn('en', c))];
-      view.starting_countries = reading.covered.map((o) => countryIn('en', o.cc, o.name));
+      view.starting_countries = reading.covered.map((o) => countryIn(this.lang, o.cc, o.name));
       view.lengths_of_stay = reading.stays.map((s) => stayIn('en', s));
     }
     return view;
@@ -79,9 +83,9 @@ export class Ledger {
 }
 
 // Whom or what a refusal is about. The reason in words, with its minimum sample, goes to the reader (say.js).
-function about(refusal) {
+function about(lang, refusal) {
   const { asked, origin, origins = origin ? [origin] : [], place, options = [] } = refusal;
-  return [asked && (asked.text || countryIn('en', asked.cc, asked.cc.toUpperCase())), ...origins.map((o) => nameOf('en', o)), place && placeName('en', place), ...options].filter(Boolean);
+  return [asked && (asked.text || countryIn(lang, asked.cc, asked.cc.toUpperCase())), ...origins.map((o) => nameOf(lang, o)), place && placeName(lang, place), ...options].filter(Boolean);
 }
 
 function countLabel(lang, c) {

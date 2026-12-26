@@ -7,6 +7,7 @@
 import { Engine } from '../runtime/engine.js';
 import { TraceBus } from '../runtime/trace.js';
 import { getSelectedByokProfile, loadTabByokSetup } from '../runtime/byok.js';
+import { langOf } from './conversation.js';
 import { conversation } from './site-actions.js';
 
 const BASE = new URL('..', import.meta.url).href.replace(/\/$/, '');
@@ -52,7 +53,7 @@ export class Assistant {
     await this.running;                      // a stopped turn may still be on its way out; its reads are not this turn's
     this.stopper = new AbortController();
     Object.assign(this, { partners: [], declined: false, usedUp: false });
-    conversation.ledger.beginTurn();
+    conversation.ledger.beginTurn(langOf(question));
     const { engine, stopper } = this, before = [...engine.history], run = engine.runTurn(question);
     this.running = run.then(() => {}, () => {});
     try {

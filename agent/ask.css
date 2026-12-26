@@ -107,7 +107,9 @@
 .atlas.has-qa .atlas-title .badge { display: none; }
 .atlas.has-qa .atlas-title { z-index: 5; }
 .atlas-title .qa-limit { font-size: calc(14 * var(--u)); color: var(--text); }
-#finding-grid .qa-row.is-pending .bar::after { display: none; }
+#finding-grid .qa-row:is(.is-pending, .is-thin) .bar::after { display: none; }
+#finding-grid .is-thin .bar { background: none; border: calc(1 * var(--u)) dashed var(--border-strong); }
+.qa-name { white-space: nowrap; }
 .atlas[data-qa-view] .routes path[data-origin], .atlas[data-qa-view] .origin-label[data-origin], .atlas[data-qa-view] .destination-label:not(.qa-origin) { display: none; }
 .qa-pin.is-hot:not([aria-pressed=true]) { background: var(--selection); }
 span.qa-pin { display: inline-flex; align-items: center; font-weight: 700; }
@@ -118,7 +120,7 @@ span.qa-pin { display: inline-flex; align-items: center; font-weight: 700; }
 
 @media (min-width:1101px) {
   .atlas.has-qa .map { transform: translateY(var(--qa-shift-px, 0px)); transition: transform 220ms var(--ease-out); }
-  .atlas.has-qa[data-qa-view] .selected-origin { display: none; }
+  .atlas.has-qa:is([data-qa-view], .is-rest) .selected-origin { display: none; }
   .atlas.has-qa .atlas-title { max-width: 60%; }
   .qa-examples { max-width: 60%; }
   /* the page's wide chart lies over the map from a fixed height; it starts under the words now */

@@ -28,10 +28,14 @@ const unlisted = (text) => (text || '').split(',').filter(Boolean).map(decodeURI
 export const showOf = ({ kind, of = [], to, cc, field, only, outcome = 'stay' }) => [kind,
   ...({ dest: [listed(of)], from: [to, listed(of)], inst: [cc, encodeURIComponent(field || ''), only], at: [listed(of)] })[kind], outcome === 'stay' ? '' : outcome].map((x) => x || '').join(':').replace(/:+$/, '');
 
+// The routes of a reading that have a count and, with too few people in the sample, no rate.
+export const thinOf = ({ refusals, figures, view }) => view && (view.of?.length || !figures.length) ? refusals.filter((r) => r.reason === 'sample_too_small')
+  .flatMap((r) => r.origins.filter((o) => o.n !== undefined).map(({ n, ...origin }) => ({ origin, place: r.place, stay: r.stay, n, floor: r.floor }))) : [];
+
 export function createReadings({ load, origins }) {
   // One rate with everything that has to stand beside it.
   const figure = (data, record, stay, outcome, extra) => ({
-    type: 'rate', outcome, value: record[outcome], n: record.n, shares: Object.fromEntries(OUTCOMES.map((o) => [o, record[o]])), range: outcome === 'stay' && record.stay_ci || null,
+    type: 'rate', outcome, value: record[outcome], n: record.n, shares: Object.fromEntries(OUTCOMES.map((o) => [o, record[o]])), range: outcome === 'stay' && record.stay_ci || null, ci: record.stay_ci || null,
     origin: originIn(data), stay: { key: stay, ...data.meta.strata[stay] }, ...extra,
   });
   const originIn = (data) => ({ cc: data.meta.origin, name: data.meta.origin_name });
@@ -43,22 +47,22 @@ export function createReadings({ load, origins }) {
   const notCovered = async (text, cc) => refuse('origin_not_covered', { asked: cc ? { cc } : { text }, covered: (await origins()).map((o) => ({ cc: o.cc, name: o.name })) });
   const placeOf = (country) => ({ cc: country.cc, name: country.name });
 
-  async function compareDestinations({ origin, destinations = [], stay = 'long', outcome = 'stay' }) {
+  async function compareDestinations({ origin, destinations = [], stay = 'long', outcome = 'stay' }, limit = LISTED) {
     const from = await originOf(origin);
     if (!from.covered) return notCovered(origin, from.cc);
-    const data = await load(from.cc), floor = data.meta.min_n_country, refusals = [], picked = [];
+    const data = await load(from.cc), floor = data.meta.min_n_country, refusals = [], picked = [], named = [];
     for (const text of destinations) {
       const cc = countryCode(text), country = data.countries.find((c) => c.cc === cc);
       if (!country) refusals.push({ reason: 'destination_not_in_data', asked: cc ? { cc } : { text }, origin: originIn(data) });
-      else if (country.strata[stay].n < floor) refusals.push({ reason: 'sample_too_small', place: placeOf(country), origins: [{ ...originIn(data), n: country.strata[stay].n }], floor, stay: { key: stay, ...data.meta.strata[stay] } });
+      else if (named.push(cc) && country.strata[stay].n < floor) refusals.push({ reason: 'sample_too_small', place: placeOf(country), origins: [{ ...originIn(data), n: country.strata[stay].n }], floor, stay: { key: stay, ...data.meta.strata[stay] } });
       else if (!picked.includes(country)) picked.push(country);
     }
     const qualifying = data.countries.filter((c) => c.strata[stay].n >= floor);
     const href = link('country', { origin: from.cc === 'cn' ? '' : from.cc, dest: picked.map((c) => c.cc).join(), stratum: unlessDefault(stay) });
     const figures = (destinations.length ? picked : qualifying)
       .map((c) => figure(data, c.strata[stay], stay, outcome, { place: placeOf(c), link: link('compare', { dest: c.cc, stratum: unlessDefault(stay) }) }))
-      .sort(destinations.length ? byRate : byCautious).slice(0, LISTED);
-    return { figures, order: destinations.length ? 'rate' : 'cautious', counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length ? href : null, view: { kind: 'dest', of: picked.map((c) => c.cc), outcome } };
+      .sort(destinations.length ? byRate : byCautious).slice(0, limit);
+    return { figures, order: destinations.length ? 'rate' : 'cautious', counts: [{ unit: 'destinations', value: qualifying.length }], refusals, link: figures.length || named.length ? href : null, view: { kind: 'dest', of: [...new Set(named)], outcome } };
   }
 
   async function compareOrigins({ destination, origins: asked = [], stay = 'long', outcome = 'stay' }) {
@@ -79,7 +83,7 @@ export function createReadings({ load, origins }) {
     if (tooSmall.length && !place) refusals.push({ reason: 'destination_not_in_data', asked: to ? { cc: to } : { text: destination } });
     else if (tooSmall.length) refusals.push({ reason: 'sample_too_small', place, origins: tooSmall, floor, stay: bounds });
     figures.sort(byRate);
-    return { figures, order: 'rate', counts: figures.length ? [{ unit: 'origins', value: figures.length }] : [], refusals, link: figures.length ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null, view: { kind: 'from', to, of: asked.length ? figures.map((f) => f.origin.cc) : [], outcome } };
+    return { figures, order: 'rate', counts: figures.length ? [{ unit: 'origins', value: figures.length }] : [], refusals, link: place ? link('compare', { dest: to, stratum: unlessDefault(stay) }) : null, view: { kind: 'from', to, of: asked.length ? [...new Set(codes)] : [], outcome } };
   }
 
   const instPlace = (it) => ({ cc: it.cc, name: it.country, institution: it.name });
@@ -92,7 +96,7 @@ export function createReadings({ load, origins }) {
     if (!found.length) return refuse('institution_not_listed', { asked: { text: name }, origin: who, floor });
     if (found.length > 1) return refuse('institution_unclear', { asked: { text: name }, options: found.slice(0, LISTED).map((it) => it.name) });
     const it = found[0], record = it.strata[stay], href = link('inst', { origin: from.cc === 'cn' ? '' : from.cc, stratum: unlessDefault(stay), q: it.name });
-    if (!record || record.n < floor) return { ...refuse('sample_too_small', { place: instPlace(it), origins: [{ ...who, n: record?.n }], floor, stay: { key: stay, ...data.meta.strata[stay] } }), link: href };
+    if (!record || record.n < floor) return { ...refuse('sample_too_small', { place: instPlace(it), origins: [{ ...who, n: record?.n }], floor, stay: { key: stay, ...data.meta.strata[stay] } }), link: href, view: { kind: 'at', of: [it.name] } };
     const place = instPlace(it);
     const fields = [...(it.fields?.[stay] || [])].sort((a, b) => b.n - a.n).slice(0, FIELDS_LISTED);
     return {
@@ -103,7 +107,7 @@ export function createReadings({ load, origins }) {
     };
   }
 
-  async function rankInstitutions({ origin, country = '', field = '', kind = '', stay = 'long' }) {
+  async function rankInstitutions({ origin, country = '', field = '', kind = '', stay = 'long' }, limit = LISTED) {
     const from = await originOf(origin);
     if (!from.covered) return notCovered(origin, from.cc);
     const data = await load(from.cc), floor = data.meta.min_n_inst, who = originIn(data);
@@ -117,7 +121,7 @@ export function createReadings({ load, origins }) {
     if (!rows.length) return refuse('nothing_above_minimum', { origin: who, place: cc ? { cc, name: here[0].country } : null, field: label || null });
     const href = link('match', { origin: from.cc === 'cn' ? '' : from.cc, field: label, dest: cc, kind, stay: unlessDefault(stay) });
     const figures = rows.map(({ it, record }) => figure(data, record, stay, 'stay', { place: instPlace(it), field: label || undefined, link: href })).sort(byCautious);
-    return { figures: figures.slice(0, LISTED), order: 'cautious', counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc, view: { kind: 'inst', cc: cc || '', field: label || '', only: kind } };
+    return { figures: figures.slice(0, limit), order: 'cautious', counts: [{ unit: 'institutions', value: rows.length }], refusals: [], link: href, oneCountry: !!cc, view: { kind: 'inst', cc: cc || '', field: label || '', only: kind } };
   }
 
   async function aboutTheData({ origin = '' } = {}) {
@@ -153,14 +157,14 @@ export function createReadings({ load, origins }) {
     return out;
   }
 
-  // The reading an address stands for (see showOf), or null.
-  async function shown(show, { origin, stay }) {
+  // The reading an address stands for (see showOf), or null. limit: how long a list out of many may be.
+  async function shown(show, { origin, stay }, limit = LISTED) {
     const [kind, a, b, c] = String(show).split(':'), outcome = (x) => OUTCOMES.includes(x) ? x : 'stay';
     const read = async (action, reading) => { const r = await reading; return { action, reading: r, ids: r.figures.map(() => null) }; };
     try {
-      if (kind === 'dest') return await read('compare_destinations', compareDestinations({ origin, stay, destinations: unlisted(a), outcome: outcome(b) }));
+      if (kind === 'dest') return await read('compare_destinations', compareDestinations({ origin, stay, destinations: unlisted(a), outcome: outcome(b) }, limit));
       if (kind === 'from') return await read('compare_origins', compareOrigins({ destination: a, stay, origins: unlisted(b), outcome: outcome(c) }));
-      if (kind === 'inst') return await read('rank_institutions', rankInstitutions({ origin, stay, country: a, field: decodeURIComponent(b || ''), kind: c }));
+      if (kind === 'inst') return await read('rank_institutions', rankInstitutions({ origin, stay, country: a, field: decodeURIComponent(b || ''), kind: c }, limit));
       if (kind !== 'at') return null;
       const all = await Promise.all(unlisted(a).slice(0, LISTED).map((name) => read('look_up_institution', lookUpInstitution({ origin, stay, name }))));
       all.forEach((turn, i) => { turn.ids = turn.ids.map((_, j) => `${i}-${j}`); });
