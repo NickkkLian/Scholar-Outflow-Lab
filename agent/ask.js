@@ -203,7 +203,7 @@ const consentCard = ({ name, host, text, answer }) => make('div', { class: 'qa-c
 // ---------- paint ----------
 async function paint() {
   // The step of the browser's history says which answer is on the page, also after Back and Forward.
-  const step = turns[history.state?.turn] ? history.state.turn : -1;
+  const step = history.state?.load === LOAD && turns[history.state.turn] ? history.state.turn : -1;
   if (step !== current) { current = step; historyOpen = false; notice = ''; }
   const mine = ++painting, state = Atlas.state(), turn = turns[current];
   const drawn = !running && state.show ? await conversation.readings.shown(state.show, state) : null;
@@ -311,8 +311,10 @@ function placePills() {
 }
 
 // ---------- behaviour ----------
+// The browser keeps its steps over a reload, but the answers are gone then: a step counts only in the load that made it.
+const LOAD = performance.timeOrigin, stepOf = (turn) => ({ turn, load: LOAD });
 const openKey = (show) => { keyBox.hidden = !show; keyOpen.setAttribute('aria-expanded', String(show)); };
-async function move(hash, turn) { historyOpen = false; selected = null; await Atlas.openLink(hash, { turn }); await paint(); }
+async function move(hash, turn) { historyOpen = false; selected = null; await Atlas.openLink(hash, stepOf(turn)); await paint(); }
 async function open(view) { current = -1; notice = ''; home ??= location.hash; await move(hashOf(view), -1); trail.querySelector('.qa-back')?.focus(); }
 // To an earlier answer, or (-1) to where the visitor was before the first one.
 async function go(i) {
@@ -320,7 +322,7 @@ async function go(i) {
   await move(i < 0 ? home ?? '' : turns[i].hash, i);
   (i < 0 ? input : trail.querySelector('.qa-back'))?.focus({ preventScroll: true });
 }
-async function restore() { history.replaceState({ turn: current }, '', turns[current].hash); selected = null; await Atlas.openLink(turns[current].hash); await paint(); trail.querySelector('.qa-back')?.focus({ preventScroll: true }); }
+async function restore() { history.replaceState(stepOf(current), '', turns[current].hash); selected = null; await Atlas.openLink(turns[current].hash); await paint(); trail.querySelector('.qa-back')?.focus({ preventScroll: true }); }
 function stop() { const { question, consent } = running; assistant.stop(); consent?.answer('decline'); running = null; input.value = question; paint(); input.focus(); }
 
 async function ask(question) {
@@ -340,7 +342,7 @@ async function ask(question) {
     turns.push({ question, answer, hash: answer.view ? hashOf(answer.view) : location.hash, key: answer.view ? viewKey({ origin: here.origin, ...answer.view }) : null });
     current = turns.length - 1;
     if (answer.view) return move(turns[current].hash, current);
-    history.pushState({ turn: current }, '', location.href);
+    history.pushState(stepOf(current), '', location.href);
   }
   await paint();
 }
@@ -371,7 +373,7 @@ document.addEventListener('keydown', (e) => {
 });
 box.addEventListener('click', (e) => {
   const link = e.target.closest('#finding-cta')?.dataset.link;
-  if (link) { e.stopPropagation(); Atlas.openLink(link, { turn: current }); return; }
+  if (link) { e.stopPropagation(); Atlas.openLink(link, stepOf(current)); return; }
   const at = e.target.closest('[data-fig]');
   if (!at || at.classList.contains('is-unlinked') || at.classList.contains('qa-arc')) return;
   select(at.dataset.fig);
