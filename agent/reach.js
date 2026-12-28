@@ -4,6 +4,14 @@
 // What the relay says when it did not ask the model: is this visitor's hour used up, or the sum for all visitors?
 export const allowance = (said) => /this hour|这一小时/.test(said) ? 'hour' : 'total';
 
+// Open positions are the other site's subject. Now and then, mostly late in a conversation, the model answers such a question
+// without asking that site; then the page itself offers it, once. The visitor still decides before anything is sent.
+const OPENINGS = /\b(?:positions?|vacanc(?:y|ies)|openings?|studentships?|scholarships?|fellowships?|funding)\b|\b(?:open|current|ph\.?d\.?|postdoc(?:toral)?|doctoral) calls?\b|招生|招聘|名额|职位|岗位|奖学金/i;
+export const offerIn = (question, tools = []) => {
+  const other = OPENINGS.test(question) && tools.find(({ function: f }) => !f.name.startsWith('website_'));
+  return other ? [{ id: 'offer', type: 'function', function: { name: other.function.name, arguments: '{}' } }] : null;
+};
+
 export class Reach {
   constructor(scope = globalThis, here = scope.location?.href) {
     const fetch = scope.fetch.bind(scope);

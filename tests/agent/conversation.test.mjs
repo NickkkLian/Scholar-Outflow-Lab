@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Conversation, asText } from '../../agent/conversation.js';
-import { Reach, allowance } from '../../agent/reach.js';
+import { Reach, allowance, offerIn } from '../../agent/reach.js';
 import { routeIn } from '../../agent/places.js';
 import { REPLIES, SAY } from '../../agent/say.js';
 import { EXAMPLES } from '../../agent/steps.js';
@@ -302,4 +302,11 @@ test('during a question the page reaches only its own site, the model service an
   await scope.fetch('https://partner.example/x');
   reach.all();
   assert.deepEqual(sent, ['https://third.example/a', 'data/origins.json', 'https://models.example/v1/chat/completions', 'https://partner.example/x']);
+});
+
+test('a question about open positions is offered to the other site, no other question is, and never a read of this one', () => {
+  const tools = ['website_scholar_compare', 'opportunity_compass', 'website_scholar_about'].map((name) => ({ function: { name } })), offered = (question, has = tools) => offerIn(question, has)?.[0].function.name ?? null;
+  for (const question of ['Are there open PhD calls in Germany?', 'Any postdoc positions in Canada?', 'PhD vacancies in the UK', 'Is there funding for this?', '德国有博士招生吗？', '加拿大有什么奖学金？']) assert.equal(offered(question), 'opportunity_compass', question);
+  for (const question of ["I'm from Iran. Canada or Germany?", 'My professor says 85 percent of Indian researchers stay in the UK.', 'Iran to Portugal, 2-3 years?', 'What do you call a stay?', '伊朗人去德国还是加拿大？']) assert.equal(offered(question), null, question);
+  assert.equal(offered('Are there open PhD calls in Germany?', [tools[0]]), null, 'without another site there is nothing to offer');
 });

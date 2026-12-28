@@ -23,6 +23,9 @@ const BREAKS = [
   ['no caution between starting countries', 'agent/conversation.js', 'caution: origin ?', 'caution: false ?'],
   ['"nothing was sent" after something was sent', 'agent/conversation.js', 'declined && !partners.length ?', 'declined ?'],
   ['the page may reach a third site', 'agent/reach.js', 'this.hosts.has(this.#host(to))', 'true'],
+  ['open positions are not offered to the other site', 'agent/reach.js', 'return other ?', 'return null && other ?'],
+  ['every question is offered to the other site', 'agent/reach.js', 'OPENINGS.test(question) &&', ''],
+  ['a read of this site is taken for the other site', 'agent/reach.js', "!f.name.startsWith('website_')", 'true'],
   // the sentences
   ['the direction of the finding is turned around', 'agent/finding.js', 'sort((a, b) => b.value - a.value)', 'sort((a, b) => a.value - b.value)'],
   ['overlapping ranges count as apart', 'agent/ledger.js', "a.range[0] > b.range[1] ? 'higher'", "a.value > b.value ? 'higher'"],

@@ -3,7 +3,7 @@
 :root { --u: var(--suite-px, 1px); }
 
 /* ---------- the field ---------- */
-.qa-form { position: relative; z-index: 4; max-width: calc(600 * var(--u)); margin: calc(16 * var(--u)) 0 0; }
+.qa-form { position: relative; z-index: 4; max-width: calc(640 * var(--u)); margin: calc(16 * var(--u)) 0 0; }
 .qa-label { display: block; margin: 0 0 calc(8 * var(--u)); font: 400 calc(14 * var(--u))/1.45 var(--body); color: var(--muted); max-width: 46ch; }
 .qa-field { display: flex; align-items: center; gap: calc(4 * var(--u)); height: calc(52 * var(--u)); padding: 0 calc(6 * var(--u)) 0 calc(20 * var(--u)); background: var(--surface); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(999 * var(--u)); box-shadow: 0 calc(4 * var(--u)) calc(16 * var(--u)) var(--shadow-color); transition: border-color var(--dur-fast) var(--ease-out); }
 .qa-field:focus-within { border-color: var(--accent); outline: calc(2 * var(--u)) solid var(--accent); outline-offset: calc(2 * var(--u)); }

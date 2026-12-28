@@ -7,7 +7,7 @@
 import { Engine } from '../runtime/engine.js';
 import { TraceBus } from '../runtime/trace.js';
 import { getSelectedByokProfile, loadTabByokSetup } from '../runtime/byok.js';
-import { Reach, allowance } from './reach.js';
+import { Reach, allowance, offerIn } from './reach.js';
 import { conversation } from './site-actions.js';
 
 const BASE = new URL('..', import.meta.url).href.replace(/\/$/, '');
@@ -38,6 +38,8 @@ export class Assistant {
     const { llm } = engine.top, chat = llm.chat.bind(llm);
     llm.chat = async (call) => {
       const said = await chat({ ...call, signal: AbortSignal.any([call.signal, this.stopper.signal].filter(Boolean)) });
+      // The turn would end here with nothing read and nobody asked.
+      if (!said.toolCalls?.length && !this.offered && !this.declined && !this.partners.length && !conversation.ledger.turn.length) said.toolCalls = (this.offered = offerIn(this.question, call.tools)) || said.toolCalls;
       for (const { function: f } of said.toolCalls || []) if (!f.name.startsWith('website_')) f.arguments = JSON.stringify({ request: this.question });
       return said;
     };
@@ -61,7 +63,7 @@ export class Assistant {
   async ask(question) {
     await this.running;                      // a stopped turn may still be on its way out; its reads are not this turn's
     this.stopper = new AbortController();
-    Object.assign(this, { question, partners: [], declined: false, usedUp: false });
+    Object.assign(this, { question, partners: [], declined: false, offered: null, usedUp: false });
     conversation.ledger.beginTurn();
     const { engine, stopper } = this, before = [...engine.history];
     reach.only(engine.top.llm.baseUrl);
