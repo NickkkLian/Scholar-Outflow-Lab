@@ -106,6 +106,7 @@ The atlas itself, its data and its six views are older. New since then:
 | Dec 26 | A count of places and a place in the ranking name their starting country and length of stay; the date of a data file names its country | e06aef8, a7019d0 |
 | Dec 26 | The relay is online: a visitor asks without a key | f5de589, 7691bee, 3b0bb81, 3f5f09b |
 | Dec 26 | A question that names a route gets its figure, also when the model read nothing | 44d7867 |
+| Dec 26 | A question about open positions is offered to the other site, also when the model did not think of it | 06482c0 |
 
 The files in `data/` did not change.
 
